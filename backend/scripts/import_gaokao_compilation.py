@@ -37,6 +37,8 @@ TYPE_BY_SECTION = {
 MATH_RE = re.compile(r"(\$\$.*?\$\$|\$[^$]*\$|\\\[.*?\\\]|\\\(.*?\\\))", re.S)
 FIGURE_RE = re.compile(r"\\texfigure(?:\[[^\]]*\])?\{[^}]*\}")
 TEXFIGURE_PATH_RE = re.compile(r"\\texfigure(?:\[[^\]]*\])?\{([^}]*)\}")
+# 题干里以命令形式给出的答案：\answer{B}
+INLINE_ANSWER_RE = re.compile(r"\\answer\s*\{([^{}]*)\}")
 
 
 # ---------- 内容清理 ----------
@@ -77,7 +79,7 @@ def clean_math(expr: str) -> str:
     s = s.replace("\\paperwidth", " ")
     s = s.replace("\\begin{tabular}", "\\begin{array}").replace("\\end{tabular}", "\\end{array}")
     s = re.sub(r"(?<!\\)\\([abxnystwpqY])(?![A-Za-z])", r"\1", s)
-    s = s.replace("\\fillinblank", "\\text{＿＿＿}")
+    s = re.sub(r"\\fillinblank\s*(?:\{\})?", r"\\text{＿＿＿}", s)
     s = re.sub(r"\\circled(?:\[[^\]]*\])?\{([^{}]*)\}", replace_circled, s)
     s = re.sub(r"\\hspace\*?\{[^}]*\}", " ", s)
     s = re.sub(r"\\vspace\*?\{[^}]*\}", " ", s)
@@ -119,6 +121,7 @@ def clean_text(seg: str) -> str:
     s = re.sub(r"\\eqref\{[^}]*\}", "（式）", s)
     s = re.sub(r"\\ref\{[^}]*\}", "（图）", s)
     s = re.sub(r"\\footnote\{([^{}]*)\}", r"（\1）", s)
+    s = re.sub(r"\\fillinblank\s*(?:\{\})?", "＿＿＿", s)
     for cmd in DROP:
         s = re.sub(rf"\\{cmd}\b", " ", s)
     s = s.replace("\\%", "%").replace("\\&", "&").replace("\\_", "_").replace("\\#", "#")
@@ -174,7 +177,11 @@ def extract_choices(stem: str) -> tuple[str, list[dict] | None]:
 
 
 def scan_blocks(raw: str):
-    """按顺序产出 ("section", 标题) / ("problem"/"answer"/"solution", 正文)。"""
+    """按顺序产出 ("section", 标题) / ("problem"/"answer"/"solution", 正文)。
+
+    部分源文件把 answer / solution 环境嵌在 problem 环境内部，题干截到嵌套块的
+    起始位置为止，让嵌套块随后单独产出，否则解析会把解析内容并进题干。
+    """
     token = re.compile(r"\\(chapter)\{|\\(section)\{|\\begin\{(problem|answer|solution)\}")
     pos = 0
     while True:
@@ -193,8 +200,13 @@ def scan_blocks(raw: str):
             end = raw.find(end_tag, m.end())
             if end < 0:
                 break
-            yield name, raw[m.end() : end]
-            pos = end + len(end_tag)
+            body_end = end
+            if name == "problem":
+                nested = re.search(r"\\begin\{(?:answer|solution)\}", raw[m.end() : end])
+                if nested:
+                    body_end = m.end() + nested.start()
+            yield name, raw[m.end() : body_end]
+            pos = body_end
 
 
 def guess_type(section: str, has_options: bool) -> int:
@@ -221,9 +233,13 @@ def parse_paper(path: Path, year: int, stats: dict) -> list[dict]:
         if kind == "problem":
             if current:
                 out.append(current)
+            body = content
+            inline_answers = INLINE_ANSWER_RE.findall(body)
+            if inline_answers:
+                body = INLINE_ANSWER_RE.sub(" ", body)
             current = {
-                "raw_stem": content,
-                "answer": "",
+                "raw_stem": body,
+                "answer": " ".join(inline_answers),
                 "analysis": "",
                 "section": section,
             }
@@ -298,6 +314,11 @@ def main() -> int:
     parser.add_argument("--to-year", type=int, default=2100)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--replace", action="store_true", help="先删除本仓库来源的已有题目")
+    parser.add_argument(
+        "--update",
+        action="store_true",
+        help="按题号就地更新已有题目的题干/选项/答案/解析（不删除、不改变题目 id）",
+    )
     parser.add_argument("--sample", type=int, default=1, help="每份试卷打印样例数")
     args = parser.parse_args()
 
@@ -354,16 +375,34 @@ def main() -> int:
             db.execute(delete(Question).where(Question.source.like("%Gaokao-Math-Problems-Compilation%")))
             db.commit()
         years = sorted({r["year"] for r in all_records})
-        existing = set(
-            db.scalars(
-                select(Question.code).where(Question.source.like("%Gaokao-Math-Problems-Compilation%"))
+        existing = {
+            q.code: q
+            for q in db.scalars(
+                select(Question).where(Question.source.like("%Gaokao-Math-Problems-Compilation%"))
             ).all()
-        )
-        inserted = skipped = 0
+        }
+        inserted = skipped = updated = 0
         for rec in all_records:
             rec = {k: v for k, v in rec.items() if k != "figure_paths"}
-            if rec["code"] in existing:
-                skipped += 1
+            obj = existing.get(rec["code"])
+            if obj is not None:
+                if args.update:
+                    for key in (
+                        "stem",
+                        "options",
+                        "answer",
+                        "analysis",
+                        "question_type",
+                        "difficulty",
+                        "paper",
+                        "region",
+                    ):
+                        setattr(obj, key, rec[key])
+                    updated += 1
+                    if updated % 1000 == 0:
+                        db.commit()
+                else:
+                    skipped += 1
                 continue
             db.add(Question(**rec))
             inserted += 1
@@ -371,7 +410,10 @@ def main() -> int:
                 db.commit()
         db.commit()
 
-    print(f"入库完成：新增 {inserted}，已存在跳过 {skipped}，年份 {years[0]}—{years[-1]}")
+    print(
+        f"入库完成：新增 {inserted}，已存在跳过 {skipped}，就地更新 {updated}，"
+        f"年份 {years[0]}—{years[-1]}"
+    )
     return 0
 
 
