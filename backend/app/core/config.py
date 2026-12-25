@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     # 未接入登录体系前使用的演示用户
     DEMO_USER_ID: int = 1
     # PDF 导出：无头浏览器访问自身接口时使用的基础地址
-    API_BASE_URL: str = "http://127.0.0.1:8000"
+    API_BASE_URL: str = "http://127.0.0.1:8001"
     # Chromium 内核浏览器路径，留空则自动探测 Edge / Chrome
     CHROMIUM_PATH: str = ""
     # KaTeX 静态资源目录，留空则使用前端 node_modules 中的 katex/dist
