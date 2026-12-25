@@ -10,6 +10,40 @@ const { createRequire } = require('module')
 const req = createRequire(path.resolve(__dirname, '../../tools/tikz/package.json'))
 const tex2svg = req('node-tikzjax').default
 
+// 图形中的文字用 Computer Modern 字体绘制（cmmi10/cmsy10 等）。
+// 生成的 SVG 独立打开时浏览器没有这些字体，符号会退化成乱码（如负号显示成 ¡），
+// 因此把用到的字体以内嵌 base64 的形式写进 SVG，使其自包含。
+const BAKOMA_DIR = path.resolve(
+  __dirname,
+  '../../tools/tikz/node_modules/node-tikzjax/css/bakoma/ttf',
+)
+const fontCache = new Map()
+
+function fontFace(family) {
+  if (fontCache.has(family)) return fontCache.get(family)
+  let rule = ''
+  const file = path.join(BAKOMA_DIR, `${family}.ttf`)
+  if (fs.existsSync(file)) {
+    const base64 = fs.readFileSync(file).toString('base64')
+    rule =
+      `@font-face{font-family:'${family}';` +
+      `src:url(data:font/ttf;base64,${base64}) format('truetype')}`
+  }
+  fontCache.set(family, rule)
+  return rule
+}
+
+function embedFonts(svg) {
+  const families = [...new Set(svg.match(/font-family="([^"]*)"/g) || [])].map((m) =>
+    m.slice('font-family="'.length, -1),
+  )
+  const rules = families.map(fontFace).filter(Boolean).join('')
+  if (!rules) return svg
+  const open = svg.indexOf('>', svg.indexOf('<svg'))
+  if (open < 0) return svg
+  return `${svg.slice(0, open + 1)}<defs><style>${rules}</style></defs>${svg.slice(open + 1)}`
+}
+
 // TikZJax 无中文字体，图内中文标签转成等义英文/符号
 const CJK_MAP = [  ['侧视图（左）', 'Side(L)'],
   ['侧视图', 'Side'],
@@ -275,7 +309,7 @@ async function main() {
       const source = `${preamble}\\begin{document}\n${body}\n\\end{document}`
       const svg = await tex2svg(source, { showConsole: false })
       fs.mkdirSync(path.dirname(job.out), { recursive: true })
-      fs.writeFileSync(job.out, svg)
+      fs.writeFileSync(job.out, embedFonts(svg))
       results.push({ id: job.id, ok: true, bytes: svg.length })
     } catch (e) {
       results.push({ id: job.id, ok: false, error: String(e).slice(0, 200) })
@@ -295,4 +329,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { normalizeSource, prepare }
+module.exports = { normalizeSource, prepare, embedFonts }
