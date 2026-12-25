@@ -19,6 +19,13 @@ const sourceUrl = computed(() => question.value?.source?.match(/https?:\/\/\S+/)
 const sourceText = computed(() =>
   (question.value?.source ?? '').replace(/https?:\/\/\S+/g, '').replace(/\s*·\s*$/, ''),
 )
+// 有配图时去掉题干末尾的“（配图见原卷）”
+const displayStem = computed(() => {
+  const stem = question.value?.stem ?? ''
+  return question.value?.figure_url
+    ? stem.replace(/\s*（配图见原卷）\s*$/, '')
+    : stem
+})
 
 const originChipClass = (origin: string) => {
   if (origin === '真题') return 'chip-primary'
@@ -114,8 +121,12 @@ watch(
 
       <article class="card card-pad stem-card">
         <p class="stem">
-          <MathText :text="question.stem" />
+          <MathText :text="displayStem" />
         </p>
+
+        <figure v-if="question.figure_url" class="figure">
+          <img :src="question.figure_url" alt="题目配图" loading="lazy" />
+        </figure>
 
         <ul v-if="question.options?.length" class="options">
           <li v-for="option in question.options" :key="option.key" class="option">
@@ -261,6 +272,22 @@ watch(
 .stem {
   font-size: 17px;
   line-height: 2;
+}
+
+.figure {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.figure img {
+  max-width: 100%;
+  max-height: 360px;
+  height: auto;
 }
 
 .options {

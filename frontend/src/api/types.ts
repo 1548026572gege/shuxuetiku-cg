@@ -57,6 +57,7 @@ export interface QuestionDetail extends QuestionBrief {
   summary: string | null
   pitfalls: string | null
   source: string | null
+  figure_url: string | null
   knowledge_points: KnowledgePointBrief[]
   relations: RelatedQuestion[]
   is_favorite: boolean

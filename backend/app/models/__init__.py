@@ -1,11 +1,12 @@
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, PaperRecord, StudyPlan, User, UserAnswer, WrongQuestion
 from app.models.paper import Paper, PaperItem
-from app.models.question import Question, QuestionRelation, Tag
+from app.models.question import Question, QuestionFigure, QuestionRelation, Tag
 
 __all__ = [
     "KnowledgePoint",
     "Question",
+    "QuestionFigure",
     "QuestionRelation",
     "Tag",
     "User",

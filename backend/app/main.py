@@ -51,6 +51,11 @@ katex_dir = _resolve_katex_dir()
 if katex_dir.exists():
     app.mount("/static/katex", StaticFiles(directory=str(katex_dir)), name="katex")
 
+# 题目配图（TikZ 预渲染 SVG）
+figures_dir = BASE_DIR / "app" / "static" / "figures"
+figures_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/static/figures", StaticFiles(directory=str(figures_dir)), name="figures")
+
 
 @app.get("/api/health", tags=["系统"], summary="健康检查")
 def health() -> dict:

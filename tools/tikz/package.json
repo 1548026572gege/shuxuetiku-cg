@@ -1,0 +1,9 @@
+{
+  "name": "tikz-render",
+  "private": true,
+  "version": "1.0.0",
+  "description": "将高考题库中的 TikZ 配图预渲染为 SVG",
+  "dependencies": {
+    "node-tikzjax": "^1.0.5"
+  }
+}

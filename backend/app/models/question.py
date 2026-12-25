@@ -69,6 +69,20 @@ class Question(Base):
     )
 
 
+class QuestionFigure(Base):
+    """题目配图：由 TikZ 源码预渲染成的 SVG。"""
+
+    __tablename__ = "question_figure"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    question_id: Mapped[int] = mapped_column(
+        ForeignKey("question.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    url: Mapped[str] = mapped_column(String(255))
+    source_path: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class QuestionRelation(Base):
     """母题 — 变式 — 真题之间的关联。"""
 

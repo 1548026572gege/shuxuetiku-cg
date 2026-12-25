@@ -36,6 +36,7 @@ TYPE_BY_SECTION = {
 
 MATH_RE = re.compile(r"(\$\$.*?\$\$|\$[^$]*\$|\\\[.*?\\\]|\\\(.*?\\\))", re.S)
 FIGURE_RE = re.compile(r"\\texfigure(?:\[[^\]]*\])?\{[^}]*\}")
+TEXFIGURE_PATH_RE = re.compile(r"\\texfigure(?:\[[^\]]*\])?\{([^}]*)\}")
 
 
 # ---------- 内容清理 ----------
@@ -236,6 +237,8 @@ def parse_paper(path: Path, year: int, stats: dict) -> list[dict]:
     title = chapter or f"{year}年试卷"
     paper = re.sub(r"^\d{4}年", "", title).strip() or title
     region = re.sub(r"卷.*$", "", paper).strip() or "全国"
+    # 题目编号需在同一年内唯一：保留卷别括注（文/理/春等），去掉空格与括号
+    code_tag = re.sub(r"[（）()\s]", "", re.sub(r"卷$", "", paper)) or "全国"
     records: list[dict] = []
 
     for idx, item in enumerate(out, start=1):
@@ -254,6 +257,7 @@ def parse_paper(path: Path, year: int, stats: dict) -> list[dict]:
         qtype = guess_type(item["section"], bool(options))
         if qtype == 3 and options:
             qtype = 1
+        figure_match = TEXFIGURE_PATH_RE.search(item["raw_stem"])
         difficulty = 2
         if len(analysis) > 300:
             difficulty = 3
@@ -264,7 +268,7 @@ def parse_paper(path: Path, year: int, stats: dict) -> list[dict]:
 
         records.append(
             {
-                "code": f"{year}-{region}-{idx:02d}",
+                "code": f"{year}-{code_tag}-{idx:02d}",
                 "origin": "真题",
                 "stem": stem,
                 "options": options,
@@ -277,6 +281,7 @@ def parse_paper(path: Path, year: int, stats: dict) -> list[dict]:
                 "region": region[:32],
                 "source": ATTRIBUTION,
                 "status": 2,
+                "figure_path": figure_match.group(1).strip() if figure_match else None,
             }
         )
     return records
@@ -352,6 +357,7 @@ def main() -> int:
         )
         inserted = skipped = 0
         for rec in all_records:
+            rec = {k: v for k, v in rec.items() if k != "figure_path"}
             if rec["code"] in existing:
                 skipped += 1
                 continue

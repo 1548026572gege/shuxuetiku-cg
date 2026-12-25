@@ -8,7 +8,7 @@ from app.api.deps import current_user_id
 from app.db.base import get_db
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, WrongQuestion
-from app.models.question import Question, QuestionRelation, Tag
+from app.models.question import Question, QuestionFigure, QuestionRelation, Tag
 from app.schemas.common import Page
 from app.schemas.question import (
     KnowledgePointBrief,
@@ -225,6 +225,10 @@ def get_question(
 
     detail = QuestionDetail.model_validate(question)
     detail.relations = relations
+    figure = db.execute(
+        select(QuestionFigure).where(QuestionFigure.question_id == question_id)
+    ).scalars().first()
+    detail.figure_url = figure.url if figure else None
     detail.is_favorite = (
         db.execute(
             select(Favorite.id).where(Favorite.user_id == user_id, Favorite.question_id == question_id)
