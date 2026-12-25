@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
 import type { QuestionDetail } from '../api/types'
@@ -14,6 +14,11 @@ const revealed = ref(false)
 const favoriteBusy = ref(false)
 const wrongBusy = ref(false)
 const notice = ref('')
+
+const sourceUrl = computed(() => question.value?.source?.match(/https?:\/\/\S+/)?.[0] ?? '')
+const sourceText = computed(() =>
+  (question.value?.source ?? '').replace(/https?:\/\/\S+/g, '').replace(/\s*·\s*$/, ''),
+)
 
 const originChipClass = (origin: string) => {
   if (origin === '真题') return 'chip-primary'
@@ -212,7 +217,10 @@ watch(
         </div>
       </section>
 
-      <p class="source-line small muted">{{ question.source }}</p>
+      <p v-if="question.source" class="source-line small muted">
+        试题来源：{{ sourceText }}
+        <a v-if="sourceUrl" :href="sourceUrl" target="_blank" rel="noopener noreferrer">查看原仓库</a>
+      </p>
     </template>
   </div>
 </template>
