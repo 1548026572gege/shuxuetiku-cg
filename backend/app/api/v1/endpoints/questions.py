@@ -77,7 +77,10 @@ def _apply_filters(
     if difficulty_max is not None:
         conditions.append(Question.difficulty <= difficulty_max)
     if kp_id is not None:
-        ids = get_descendant_ids(db, kp_id)
+        # 题型（第四级）目前不单独挂题，按所属考点取题
+        node = db.get(KnowledgePoint, kp_id)
+        scope_id = node.parent_id if node is not None and node.level == 4 else kp_id
+        ids = get_descendant_ids(db, scope_id or kp_id)
         conditions.append(
             or_(
                 Question.primary_kp_id.in_(ids),
