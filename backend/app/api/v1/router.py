@@ -1,0 +1,27 @@
+from fastapi import APIRouter
+
+from app.api.v1.endpoints import (
+    home,
+    knowledge,
+    learning,
+    meta,
+    paper_custom,
+    papers,
+    questions,
+    stats,
+    topics,
+)
+
+api_router = APIRouter()
+api_router.include_router(meta.router, prefix="/meta", tags=["元数据"])
+api_router.include_router(home.router, prefix="/home", tags=["首页"])
+api_router.include_router(questions.router, prefix="/questions", tags=["题库检索"])
+api_router.include_router(knowledge.router, prefix="/knowledge-points", tags=["知识体系"])
+api_router.include_router(topics.router, prefix="/topics", tags=["题型专题"])
+api_router.include_router(paper_custom.router, prefix="/papers", tags=["组卷与导出"])
+api_router.include_router(papers.router, prefix="/papers", tags=["真题卷库"])
+api_router.include_router(learning.wrong_router, prefix="/wrong-questions", tags=["错题本"])
+api_router.include_router(learning.favorite_router, prefix="/favorites", tags=["收藏"])
+api_router.include_router(learning.answer_router, prefix="/answers", tags=["作答记录"])
+api_router.include_router(learning.plan_router, prefix="/study-plans", tags=["学习计划"])
+api_router.include_router(stats.router, prefix="/stats", tags=["学习统计"])

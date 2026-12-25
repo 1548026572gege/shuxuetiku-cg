@@ -1,0 +1,111 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+from app.schemas.common import ORMModel
+from app.schemas.question import QuestionBrief
+
+VERSION_KEYS = ("question", "answer", "analysis")
+
+
+class AssembleSection(BaseModel):
+    question_type: int
+    count: int = Field(ge=0, le=30)
+    score_per_question: float | None = Field(default=None, gt=0, le=30)
+
+
+class AssembleRequest(BaseModel):
+    title: str = "高三数学专题卷"
+    subtitle: str | None = None
+    stage: str | None = None
+    duration: int | None = Field(default=None, ge=10, le=180)
+    kp_ids: list[int] = []
+    origins: list[str] = []
+    year_from: int | None = None
+    year_to: int | None = None
+    paper: str | None = None
+    difficulty_min: int | None = Field(default=None, ge=1, le=5)
+    difficulty_max: int | None = Field(default=None, ge=1, le=5)
+    sections: list[AssembleSection]
+
+
+class AssembleDraftSection(BaseModel):
+    question_type: int
+    type_label: str
+    score_per_question: float
+    requested: int
+    questions: list[QuestionBrief]
+
+
+class AssembleDraft(BaseModel):
+    title: str
+    subtitle: str | None = None
+    stage: str | None = None
+    duration: int | None = None
+    question_count: int
+    total_score: float
+    sections: list[AssembleDraftSection]
+    warnings: list[str] = []
+    config: dict
+
+
+class PaperItemIn(BaseModel):
+    question_id: int
+    score: float | None = Field(default=None, ge=0, le=30)
+
+
+class PaperCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=128)
+    subtitle: str | None = None
+    stage: str | None = None
+    duration: int | None = Field(default=None, ge=10, le=180)
+    items: list[PaperItemIn] = Field(min_length=1)
+    config: dict | None = None
+
+
+class PaperUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=128)
+    subtitle: str | None = None
+    stage: str | None = None
+    duration: int | None = Field(default=None, ge=10, le=180)
+
+
+class PaperItemUpdate(BaseModel):
+    score: float = Field(ge=0, le=30)
+
+
+class PaperQuestion(QuestionBrief):
+    answer: str
+    analysis: str | None = None
+    board_content: str | None = None
+    tips: str | None = None
+    pitfalls: str | None = None
+    summary: str | None = None
+
+
+class PaperItemOut(ORMModel):
+    id: int
+    question_id: int
+    question_type: int
+    order_no: int
+    score: float | None = None
+    question: PaperQuestion
+
+
+class PaperSummary(ORMModel):
+    id: int
+    title: str
+    subtitle: str | None = None
+    stage: str | None = None
+    duration: int | None = None
+    total_score: float
+    question_count: int
+    status: str
+    created_at: datetime
+
+
+class PaperDetail(PaperSummary):
+    items: list[PaperItemOut] = []
+    config: dict | None = None

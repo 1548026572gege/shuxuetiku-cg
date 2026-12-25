@@ -1,0 +1,424 @@
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { api } from '../api'
+import type { QuestionDetail } from '../api/types'
+import MathText from '../components/MathText.vue'
+
+const route = useRoute()
+
+const question = ref<QuestionDetail | null>(null)
+const loading = ref(true)
+const error = ref('')
+const revealed = ref(false)
+const favoriteBusy = ref(false)
+const wrongBusy = ref(false)
+const notice = ref('')
+
+const originChipClass = (origin: string) => {
+  if (origin === '真题') return 'chip-primary'
+  if (origin === '母题') return 'chip-accent'
+  if (origin === '变式') return 'chip-green'
+  return ''
+}
+
+async function load(id: number) {
+  loading.value = true
+  error.value = ''
+  revealed.value = false
+  notice.value = ''
+  try {
+    question.value = await api.getQuestion(id)
+  } catch (err) {
+    error.value = (err as Error).message
+  } finally {
+    loading.value = false
+  }
+}
+
+async function toggleFavorite() {
+  if (!question.value || favoriteBusy.value) return
+  favoriteBusy.value = true
+  try {
+    if (question.value.is_favorite) {
+      const favorites = await api.listFavorites({ page_size: 100 })
+      const target = favorites.items.find((item) => item.question_id === question.value?.id)
+      if (target) await api.removeFavorite(target.id)
+      question.value.is_favorite = false
+      notice.value = '已取消收藏'
+    } else {
+      await api.addFavorite(question.value.id)
+      question.value.is_favorite = true
+      notice.value = '已加入收藏'
+    }
+  } catch (err) {
+    notice.value = (err as Error).message
+  } finally {
+    favoriteBusy.value = false
+  }
+}
+
+async function addToWrongBook() {
+  if (!question.value || wrongBusy.value || question.value.in_wrong_book) return
+  wrongBusy.value = true
+  try {
+    await api.addWrongQuestion(question.value.id)
+    question.value.in_wrong_book = true
+    notice.value = '已加入错题本，可在错题本中标注错因并重做'
+  } catch (err) {
+    notice.value = (err as Error).message
+  } finally {
+    wrongBusy.value = false
+  }
+}
+
+onMounted(() => load(Number(route.params.id)))
+
+watch(
+  () => route.params.id,
+  (value) => {
+    if (value) load(Number(value))
+  },
+)
+</script>
+
+<template>
+  <div class="container page">
+    <nav class="breadcrumb small">
+      <RouterLink to="/questions">题库检索</RouterLink>
+      <span class="sep">/</span>
+      <span v-if="question">{{ question.code }}</span>
+      <span v-else>题目详情</span>
+    </nav>
+
+    <p v-if="loading" class="loading">正在加载题目…</p>
+    <p v-else-if="error" class="empty">加载失败：{{ error }}</p>
+
+    <template v-else-if="question">
+      <div class="detail-head">
+        <div class="row wrap gap-8">
+          <span class="chip" :class="originChipClass(question.origin)">{{ question.origin }}</span>
+          <span class="chip">{{ question.type_label }}</span>
+          <span class="chip">{{ question.difficulty_label }}</span>
+          <span class="chip" v-if="question.stage">{{ question.stage }}</span>
+          <span class="chip" v-if="question.score">{{ question.score }} 分</span>
+          <span class="chip" v-if="question.duration">建议 {{ Math.round(question.duration / 60) }} 分钟</span>
+        </div>
+        <span class="muted small">{{ question.source_label }}</span>
+      </div>
+
+      <article class="card card-pad stem-card">
+        <p class="stem">
+          <MathText :text="question.stem" />
+        </p>
+
+        <ul v-if="question.options?.length" class="options">
+          <li v-for="option in question.options" :key="option.key" class="option">
+            <span class="option-key">{{ option.key }}</span>
+            <span class="option-text"><MathText :text="option.text" /></span>
+          </li>
+        </ul>
+
+        <div class="action-bar">
+          <button class="btn btn-primary" type="button" @click="revealed = !revealed">
+            {{ revealed ? '收起答案与解析' : '先思考，再看答案与解析' }}
+          </button>
+          <button class="btn" type="button" :disabled="favoriteBusy" @click="toggleFavorite">
+            {{ question.is_favorite ? '★ 已收藏' : '☆ 收藏' }}
+          </button>
+          <button
+            class="btn"
+            type="button"
+            :disabled="wrongBusy || question.in_wrong_book"
+            @click="addToWrongBook"
+          >
+            {{ question.in_wrong_book ? '已在错题本' : '加入错题本' }}
+          </button>
+          <span class="spacer" />
+          <span v-if="notice" class="notice small">{{ notice }}</span>
+        </div>
+      </article>
+
+      <transition name="fade">
+        <div v-if="revealed" class="reveal">
+          <section class="card card-pad answer-card">
+            <h2 class="block-title"><span class="block-index">答案</span>标准答案</h2>
+            <p class="answer-text"><MathText :text="question.answer" /></p>
+          </section>
+
+          <section v-if="question.analysis" class="card card-pad">
+            <h2 class="block-title"><span class="block-index">解析</span>分步过程</h2>
+            <p class="body-text"><MathText :text="question.analysis" /></p>
+          </section>
+
+          <section v-if="question.board_content" class="card card-pad board-card">
+            <h2 class="block-title"><span class="block-index">板书</span>板书式解答</h2>
+            <p class="board-text"><MathText :text="question.board_content" /></p>
+          </section>
+
+          <div class="two-col">
+            <section v-if="question.tips" class="card card-pad">
+              <h2 class="block-title"><span class="block-index">技巧</span>答题技巧</h2>
+              <p class="body-text"><MathText :text="question.tips" /></p>
+            </section>
+            <section v-if="question.pitfalls" class="card card-pad pitfall-card">
+              <h2 class="block-title"><span class="block-index">易错</span>易错提醒</h2>
+              <p class="body-text"><MathText :text="question.pitfalls" /></p>
+            </section>
+          </div>
+
+          <section v-if="question.summary" class="card card-pad summary-card">
+            <h2 class="block-title"><span class="block-index">总结</span>方法总结与反思</h2>
+            <p class="body-text"><MathText :text="question.summary" /></p>
+          </section>
+        </div>
+      </transition>
+
+      <section v-if="question.knowledge_points.length" class="section">
+        <div class="section-head">
+          <h2 class="section-title">关联考点</h2>
+        </div>
+        <div class="row wrap gap-8">
+          <RouterLink
+            v-for="kp in question.knowledge_points"
+            :key="kp.id"
+            class="chip chip-primary kp-link"
+            :to="`/questions?kp_id=${kp.id}`"
+          >
+            {{ kp.name }}
+          </RouterLink>
+        </div>
+      </section>
+
+      <section v-if="question.relations.length" class="section">
+        <div class="section-head">
+          <h2 class="section-title">母题 · 变式 · 真题关联</h2>
+        </div>
+        <div class="relation-list">
+          <RouterLink
+            v-for="relation in question.relations"
+            :key="`${relation.id}-${relation.relation_type}`"
+            class="relation-card card"
+            :to="`/questions/${relation.id}`"
+          >
+            <div class="row wrap gap-8">
+              <span class="chip chip-accent">{{ relation.relation_type }}</span>
+              <span class="chip">{{ relation.origin }}</span>
+              <span class="chip">{{ relation.difficulty_label }}</span>
+              <span v-if="relation.change_point" class="change-point small">变化点：{{ relation.change_point }}</span>
+            </div>
+            <p class="relation-stem"><MathText :text="relation.stem" /></p>
+          </RouterLink>
+        </div>
+      </section>
+
+      <p class="source-line small muted">{{ question.source }}</p>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-muted);
+  margin-bottom: 16px;
+}
+
+.breadcrumb a:hover {
+  color: var(--c-primary);
+  text-decoration: underline;
+}
+
+.sep {
+  color: var(--c-line-strong);
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stem-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.stem {
+  font-size: 17px;
+  line-height: 2;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.option {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-md);
+  background: #fcfdfe;
+}
+
+.option-key {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--c-primary);
+  font-weight: 600;
+  line-height: 1.9;
+}
+
+.action-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--c-line);
+}
+
+.notice {
+  color: var(--c-green);
+}
+
+.reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.block-title {
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.block-index {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--c-primary);
+  background: var(--c-primary-soft);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+.answer-card {
+  background: linear-gradient(150deg, #f7fbf8 0%, #ffffff 60%);
+  border-color: #d8eadf;
+}
+
+.answer-text {
+  font-size: 18px;
+  color: var(--c-green);
+  font-weight: 600;
+}
+
+.body-text {
+  font-size: 15px;
+  line-height: 2;
+  color: var(--c-ink-soft);
+}
+
+.board-card {
+  background: #fbfaf6;
+  border-color: #eee5d6;
+}
+
+.board-text {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 2.1;
+  padding-left: 16px;
+  border-left: 3px solid #e2d3ba;
+  color: #3c3830;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.pitfall-card {
+  border-color: #f0d9d5;
+  background: linear-gradient(150deg, #fdf6f5 0%, #ffffff 70%);
+}
+
+.summary-card {
+  border-color: #dde7f1;
+  background: linear-gradient(150deg, #f6fafd 0%, #ffffff 70%);
+}
+
+.kp-link {
+  transition: all 0.16s ease;
+}
+
+.kp-link:hover {
+  background: var(--c-primary);
+  color: #fff;
+}
+
+.relation-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.relation-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.relation-card:hover {
+  border-color: #c8d6e5;
+  transform: translateY(-1px);
+}
+
+.change-point {
+  color: var(--c-muted);
+}
+
+.relation-stem {
+  font-size: 14px;
+  line-height: 1.8;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.source-line {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--c-line);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+</style>

@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+from app.models.question import Question
+
+
+class User(Base):
+    __tablename__ = "user"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    nickname: Mapped[str | None] = mapped_column(String(64))
+    role: Mapped[str] = mapped_column(String(16), default="student")  # student/teacher/admin
+    target_score: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class UserAnswer(Base):
+    __tablename__ = "user_answer"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    question_id: Mapped[int] = mapped_column(ForeignKey("question.id", ondelete="CASCADE"), index=True)
+    answer: Mapped[str | None] = mapped_column(Text)
+    is_correct: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    duration: Mapped[int | None] = mapped_column(Integer)  # 用时（秒）
+    mode: Mapped[str] = mapped_column(String(16), default="practice")  # practice/exam/review
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    question: Mapped[Question] = relationship()
+
+
+class WrongQuestion(Base):
+    __tablename__ = "wrong_question"
+    __table_args__ = (UniqueConstraint("user_id", "question_id", name="uq_wrong_user_question"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    question_id: Mapped[int] = mapped_column(ForeignKey("question.id", ondelete="CASCADE"), index=True)
+    reason: Mapped[str | None] = mapped_column(String(32))  # 错因
+    retry_count: Mapped[int] = mapped_column(Integer, default=0)
+    mastery: Mapped[int] = mapped_column(Integer, default=0)  # 0 未掌握 / 1 复习中 / 2 已掌握
+    last_answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    question: Mapped[Question] = relationship()
+
+
+class Favorite(Base):
+    __tablename__ = "favorite"
+    __table_args__ = (UniqueConstraint("user_id", "question_id", name="uq_fav_user_question"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    question_id: Mapped[int] = mapped_column(ForeignKey("question.id", ondelete="CASCADE"), index=True)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    question: Mapped[Question] = relationship()
+
+
+class StudyPlan(Base):
+    __tablename__ = "study_plan"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(128))
+    stage: Mapped[str | None] = mapped_column(String(16))
+    target_score: Mapped[int | None] = mapped_column(Integer)
+    start_date: Mapped[date | None] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
+    daily_goal: Mapped[int | None] = mapped_column(Integer)  # 每日题量
+    progress: Mapped[int] = mapped_column(Integer, default=0)  # 百分比
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class PaperRecord(Base):
+    __tablename__ = "paper_record"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
+    year: Mapped[int | None] = mapped_column(Integer)
+    paper: Mapped[str | None] = mapped_column(String(64))
+    score: Mapped[float | None] = mapped_column(Numeric(5, 1))
+    total_score: Mapped[float | None] = mapped_column(Numeric(5, 1))
+    duration: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

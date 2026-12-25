@@ -1,0 +1,116 @@
+import { http } from './client'
+import type {
+  AssembleDraft,
+  AssembleRequest,
+  Dictionaries,
+  FavoriteItem,
+  HomeOverview,
+  KPNode,
+  PageResult,
+  PaperDetail,
+  PaperGroup,
+  PaperSummary,
+  QuestionBrief,
+  QuestionDetail,
+  QuestionFilters,
+  StatsOverview,
+  StudyPlan,
+  TopicSummary,
+  WrongQuestionItem,
+} from './types'
+
+export interface QuestionQueryParams {
+  keyword?: string
+  year?: number
+  year_from?: number
+  year_to?: number
+  paper?: string
+  region?: string
+  origin?: string
+  stage?: string
+  question_type?: number
+  difficulty?: number
+  difficulty_min?: number
+  difficulty_max?: number
+  kp_id?: number
+  tag?: string
+  sort?: string
+  page?: number
+  page_size?: number
+}
+
+export const api = {
+  getHome: () => http.get<HomeOverview>('/home').then((r) => r.data),
+
+  listQuestions: (params: QuestionQueryParams) =>
+    http.get<PageResult<QuestionBrief>>('/questions', { params }).then((r) => r.data),
+
+  getQuestion: (id: number) => http.get<QuestionDetail>(`/questions/${id}`).then((r) => r.data),
+
+  getFilters: () => http.get<QuestionFilters>('/questions/filters').then((r) => r.data),
+
+  getKnowledgeTree: () => http.get<KPNode[]>('/knowledge-points/tree').then((r) => r.data),
+
+  getTopics: (moduleId?: number) =>
+    http.get<TopicSummary[]>('/topics', { params: moduleId ? { module_id: moduleId } : {} }).then((r) => r.data),
+
+  getPapers: (year?: number) =>
+    http.get<PaperGroup[]>('/papers', { params: year ? { year } : {} }).then((r) => r.data),
+
+  getDictionaries: () => http.get<Dictionaries>('/meta/dictionaries').then((r) => r.data),
+
+  listWrongQuestions: (params: { mastery?: number; reason?: string; page?: number; page_size?: number }) =>
+    http.get<PageResult<WrongQuestionItem>>('/wrong-questions', { params }).then((r) => r.data),
+
+  addWrongQuestion: (questionId: number, reason?: string) =>
+    http.post<WrongQuestionItem>('/wrong-questions', { question_id: questionId, reason }).then((r) => r.data),
+
+  updateWrongQuestion: (id: number, payload: { reason?: string; mastery?: number; retry?: boolean }) =>
+    http.patch<WrongQuestionItem>(`/wrong-questions/${id}`, payload).then((r) => r.data),
+
+  removeWrongQuestion: (id: number) => http.delete(`/wrong-questions/${id}`).then((r) => r.data),
+
+  listFavorites: (params: { keyword?: string; page?: number; page_size?: number }) =>
+    http.get<PageResult<FavoriteItem>>('/favorites', { params }).then((r) => r.data),
+
+  addFavorite: (questionId: number, note?: string) =>
+    http.post<FavoriteItem>('/favorites', { question_id: questionId, note }).then((r) => r.data),
+
+  removeFavorite: (id: number) => http.delete(`/favorites/${id}`).then((r) => r.data),
+
+  getStats: () => http.get<StatsOverview>('/stats/overview').then((r) => r.data),
+
+  listPlans: () => http.get<StudyPlan[]>('/study-plans').then((r) => r.data),
+
+  createPlan: (payload: Partial<StudyPlan>) =>
+    http.post<StudyPlan>('/study-plans', payload).then((r) => r.data),
+
+  updatePlan: (id: number, progress: number) =>
+    http.patch<StudyPlan>(`/study-plans/${id}`, null, { params: { progress } }).then((r) => r.data),
+
+  removePlan: (id: number) => http.delete(`/study-plans/${id}`).then((r) => r.data),
+
+  previewAssemble: (payload: AssembleRequest) =>
+    http.post<AssembleDraft>('/papers/assemble/preview', payload).then((r) => r.data),
+
+  listPapers: () => http.get<PaperSummary[]>('/papers/custom').then((r) => r.data),
+
+  getPaper: (id: number) => http.get<PaperDetail>(`/papers/custom/${id}`).then((r) => r.data),
+
+  savePaper: (payload: {
+    title: string
+    subtitle?: string | null
+    stage?: string | null
+    duration?: number | null
+    items: { question_id: number; score: number | null }[]
+    config?: Record<string, unknown> | null
+  }) => http.post<PaperDetail>('/papers/custom', payload).then((r) => r.data),
+
+  deletePaper: (id: number) => http.delete(`/papers/custom/${id}`).then((r) => r.data),
+
+  updatePaperItem: (paperId: number, itemId: number, score: number) =>
+    http.patch<PaperDetail>(`/papers/custom/${paperId}/items/${itemId}`, { score }).then((r) => r.data),
+
+  removePaperItem: (paperId: number, itemId: number) =>
+    http.delete<PaperDetail>(`/papers/custom/${paperId}/items/${itemId}`).then((r) => r.data),
+}

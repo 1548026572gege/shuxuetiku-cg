@@ -1,0 +1,281 @@
+export interface TagItem {
+  id: number
+  name: string
+  category: string | null
+}
+
+export interface KnowledgePointBrief {
+  id: number
+  name: string
+  level: number
+}
+
+export interface OptionItem {
+  key: string
+  text: string
+}
+
+export interface QuestionBrief {
+  id: number
+  code: string
+  origin: string
+  stem: string
+  options: OptionItem[] | null
+  question_type: number
+  difficulty: number
+  year: number | null
+  paper: string | null
+  region: string | null
+  stage: string | null
+  score: number | null
+  duration: number | null
+  status: number
+  primary_kp: KnowledgePointBrief | null
+  tags: TagItem[]
+  type_label: string
+  difficulty_label: string
+  source_label: string
+}
+
+export interface RelatedQuestion {
+  id: number
+  code: string
+  origin: string
+  stem: string
+  difficulty: number
+  relation_type: string
+  change_point: string | null
+  note: string | null
+  difficulty_label: string
+}
+
+export interface QuestionDetail extends QuestionBrief {
+  answer: string
+  analysis: string | null
+  board_content: string | null
+  tips: string | null
+  summary: string | null
+  pitfalls: string | null
+  source: string | null
+  knowledge_points: KnowledgePointBrief[]
+  relations: RelatedQuestion[]
+  is_favorite: boolean
+  in_wrong_book: boolean
+}
+
+export interface PageResult<T> {
+  items: T[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface QuestionFilters {
+  years: number[]
+  papers: string[]
+  regions: string[]
+  stages: string[]
+  origins: string[]
+  knowledge_points: KnowledgePointBrief[]
+}
+
+export interface KPNode {
+  id: number
+  name: string
+  code: string | null
+  parent_id: number | null
+  level: number
+  sort_order: number
+  exam_frequency: string | null
+  literacy: string | null
+  difficulty_range: string | null
+  score_range: string | null
+  exam_trend: string | null
+  description: string | null
+  question_count: number
+  children: KPNode[]
+}
+
+export interface TopicSummary {
+  id: number
+  name: string
+  parent_id: number | null
+  parent_name: string | null
+  module_name: string | null
+  question_count: number
+  difficulty_range: string | null
+  exam_frequency: string | null
+}
+
+export interface PaperGroup {
+  year: number | null
+  paper: string | null
+  question_count: number
+  total_score: number
+  real_count: number
+}
+
+export interface HomeOverview {
+  question_total: number
+  real_total: number
+  master_total: number
+  variant_total: number
+  kp_total: number
+  paper_total: number
+  year_span: number[]
+  countdown_days: number
+  daily_question: QuestionBrief | null
+  high_freq_points: { id: number; name: string; question_count: number }[]
+  modules: { id: number; name: string; question_count: number; child_count: number }[]
+}
+
+export interface WrongQuestionItem {
+  id: number
+  question_id: number
+  reason: string | null
+  retry_count: number
+  mastery: number
+  last_answered_at: string | null
+  created_at: string
+  question: QuestionBrief
+}
+
+export interface FavoriteItem {
+  id: number
+  question_id: number
+  note: string | null
+  created_at: string
+  question: QuestionBrief
+}
+
+export interface MasteryItem {
+  kp_id: number
+  kp_name: string
+  module_name: string | null
+  total: number
+  mastered: number
+  rate: number
+}
+
+export interface AnswerItem {
+  id: number
+  question_id: number
+  answer: string | null
+  is_correct: boolean
+  duration: number | null
+  mode: string
+  created_at: string
+}
+
+export interface StatsOverview {
+  answered_total: number
+  correct_total: number
+  correct_rate: number
+  wrong_total: number
+  wrong_unmastered: number
+  favorite_total: number
+  mastery: MasteryItem[]
+  recent_answers: AnswerItem[]
+}
+
+export interface StudyPlan {
+  id: number
+  title: string
+  stage: string | null
+  target_score: number | null
+  start_date: string | null
+  end_date: string | null
+  daily_goal: number | null
+  progress: number
+  status: string
+  created_at: string
+}
+
+export interface Dictionaries {
+  question_types: { value: number; label: string }[]
+  difficulties: { value: number; label: string }[]
+  question_status: { value: number; label: string }[]
+  mastery: { value: number; label: string }[]
+  kp_levels: { value: number; label: string }[]
+  origins: string[]
+  stages: string[]
+  wrong_reasons: string[]
+}
+
+export type PaperVersion = 'question' | 'answer' | 'analysis'
+
+export interface AssembleSectionInput {
+  question_type: number
+  count: number
+  score_per_question?: number
+}
+
+export interface AssembleRequest {
+  title: string
+  subtitle?: string | null
+  stage?: string | null
+  duration?: number | null
+  kp_ids?: number[]
+  origins?: string[]
+  year_from?: number | null
+  year_to?: number | null
+  paper?: string | null
+  difficulty_min?: number | null
+  difficulty_max?: number | null
+  sections: AssembleSectionInput[]
+}
+
+export interface AssembleDraftSection {
+  question_type: number
+  type_label: string
+  score_per_question: number
+  requested: number
+  questions: QuestionBrief[]
+}
+
+export interface AssembleDraft {
+  title: string
+  subtitle: string | null
+  stage: string | null
+  duration: number | null
+  question_count: number
+  total_score: number
+  sections: AssembleDraftSection[]
+  warnings: string[]
+  config: Record<string, unknown>
+}
+
+export interface PaperSummary {
+  id: number
+  title: string
+  subtitle: string | null
+  stage: string | null
+  duration: number | null
+  total_score: number
+  question_count: number
+  status: string
+  created_at: string
+}
+
+export interface PaperQuestion extends QuestionBrief {
+  answer: string
+  analysis: string | null
+  board_content: string | null
+  tips: string | null
+  pitfalls: string | null
+  summary: string | null
+}
+
+export interface PaperItem {
+  id: number
+  question_id: number
+  question_type: number
+  order_no: number
+  score: number | null
+  question: PaperQuestion
+}
+
+export interface PaperDetail extends PaperSummary {
+  items: PaperItem[]
+  config: Record<string, unknown> | null
+}

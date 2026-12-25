@@ -1,0 +1,2 @@
+0000000000000000000000000000000000000000 d87fab6998f300302cf078699b46352bcfc14f3e trae <trae@local> 1798189497 +0800	commit (initial): chore: 初始化数学题库基础框架（FastAPI 后端 + Vue3 前端）
+d87fab6998f300302cf078699b46352bcfc14f3e 2676ce2095db17173b67095d05b6bb7a348d1ee7 trae <trae@local> 1798190120 +0800	commit: feat: 新增智能组卷与试卷 PDF 导出（题目版/答案版/解析版）

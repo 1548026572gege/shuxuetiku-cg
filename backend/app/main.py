@@ -1,0 +1,57 @@
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+import app.models  # noqa: F401  确保模型注册到 metadata
+from app.api.v1.router import api_router
+from app.core.config import BASE_DIR, settings
+from app.db.base import Base, engine
+from app.db.init_db import init_db
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    if settings.SEED_ON_STARTUP:
+        init_db()
+    yield
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version=settings.VERSION,
+    description="以高考真题为核心的结构化数学题库服务",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(api_router, prefix=settings.API_PREFIX)
+
+# 试卷 PDF 导出所需 KaTeX 资源（优先使用后端内置副本，缺失时回退前端依赖）
+def _resolve_katex_dir() -> Path:
+    if settings.KATEX_DIR:
+        return Path(settings.KATEX_DIR)
+    bundled = BASE_DIR / "app" / "static" / "katex"
+    if bundled.exists():
+        return bundled
+    return BASE_DIR.parent / "frontend" / "node_modules" / "katex" / "dist"
+
+
+katex_dir = _resolve_katex_dir()
+if katex_dir.exists():
+    app.mount("/static/katex", StaticFiles(directory=str(katex_dir)), name="katex")
+
+
+@app.get("/api/health", tags=["系统"], summary="健康检查")
+def health() -> dict:
+    return {"status": "ok", "app": settings.APP_NAME, "version": settings.VERSION}

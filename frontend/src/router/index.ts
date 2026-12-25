@@ -1,0 +1,77 @@
+import { createRouter, createWebHistory } from 'vue-router'
+
+const router = createRouter({
+  history: createWebHistory(),
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.hash) return { el: to.hash, top: 96, behavior: 'smooth' }
+    return { top: 0 }
+  },
+  routes: [
+    { path: '/', name: 'home', component: () => import('../views/HomeView.vue'), meta: { title: '首页' } },
+    {
+      path: '/questions',
+      name: 'questions',
+      component: () => import('../views/QuestionListView.vue'),
+      meta: { title: '题库检索' },
+    },
+    {
+      path: '/questions/:id(\\d+)',
+      name: 'question-detail',
+      component: () => import('../views/QuestionDetailView.vue'),
+      meta: { title: '题目详情' },
+    },
+    {
+      path: '/knowledge',
+      name: 'knowledge',
+      component: () => import('../views/KnowledgeView.vue'),
+      meta: { title: '知识体系' },
+    },
+    {
+      path: '/topics',
+      name: 'topics',
+      component: () => import('../views/TopicsView.vue'),
+      meta: { title: '题型专题' },
+    },
+    {
+      path: '/papers',
+      name: 'papers',
+      component: () => import('../views/PapersView.vue'),
+      meta: { title: '真题卷库' },
+    },
+    {
+      path: '/papers/assemble',
+      name: 'paper-assemble',
+      component: () => import('../views/PaperAssembleView.vue'),
+      meta: { title: '智能组卷' },
+    },
+    {
+      path: '/papers/custom/:id(\\d+)',
+      name: 'paper-detail',
+      component: () => import('../views/PaperDetailView.vue'),
+      meta: { title: '我的试卷' },
+    },
+    {
+      path: '/papers/custom/:id(\\d+)/print',
+      name: 'paper-print',
+      component: () => import('../views/PaperPrintView.vue'),
+      meta: { title: '试卷打印' },
+    },
+    {
+      path: '/models',
+      name: 'models',
+      component: () => import('../views/ModelsView.vue'),
+      meta: { title: '母题变式' },
+    },
+    { path: '/wrong', name: 'wrong', component: () => import('../views/WrongBookView.vue'), meta: { title: '错题本' } },
+    { path: '/plan', name: 'plan', component: () => import('../views/PlanView.vue'), meta: { title: '学习计划' } },
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue') },
+  ],
+})
+
+router.afterEach((to) => {
+  const title = (to.meta.title as string | undefined) ?? ''
+  document.title = title ? `${title} · 数学题库` : '数学题库'
+})
+
+export default router

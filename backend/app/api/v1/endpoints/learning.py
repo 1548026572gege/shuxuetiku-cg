@@ -1,0 +1,310 @@
+from datetime import date, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.api.deps import current_user_id
+from app.db.base import get_db
+from app.models.knowledge import KnowledgePoint
+from app.models.learning import Favorite, StudyPlan, UserAnswer, WrongQuestion
+from app.models.question import Question
+from app.schemas.common import Message, Page
+from app.schemas.learning import (
+    AnswerCreate,
+    AnswerOut,
+    FavoriteCreate,
+    FavoriteOut,
+    FavoriteUpdate,
+    StudyPlanCreate,
+    StudyPlanOut,
+    WrongQuestionCreate,
+    WrongQuestionOut,
+    WrongQuestionUpdate,
+)
+from app.services.knowledge import get_descendant_ids
+
+wrong_router = APIRouter()
+favorite_router = APIRouter()
+answer_router = APIRouter()
+plan_router = APIRouter()
+
+_QUESTION_LOADS = (
+    selectinload(WrongQuestion.question).selectinload(Question.primary_kp),
+    selectinload(WrongQuestion.question).selectinload(Question.tags),
+)
+
+
+# ---------------- 错题本 ----------------
+
+
+@wrong_router.get("", response_model=Page[WrongQuestionOut], summary="错题列表")
+def list_wrong_questions(
+    mastery: int | None = None,
+    reason: str | None = None,
+    kp_id: int | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> Page[WrongQuestionOut]:
+    stmt = select(WrongQuestion).where(WrongQuestion.user_id == user_id)
+    if mastery is not None:
+        stmt = stmt.where(WrongQuestion.mastery == mastery)
+    if reason:
+        stmt = stmt.where(WrongQuestion.reason == reason)
+    if kp_id is not None:
+        ids = get_descendant_ids(db, kp_id)
+        stmt = stmt.where(
+            WrongQuestion.question.has(
+                Question.primary_kp_id.in_(ids) | Question.knowledge_points.any(KnowledgePoint.id.in_(ids))
+            )
+        )
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+    items = (
+        db.execute(
+            stmt.options(*_QUESTION_LOADS)
+            .order_by(WrongQuestion.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        .scalars()
+        .all()
+    )
+    return Page[WrongQuestionOut](items=list(items), total=total, page=page, page_size=page_size)
+
+
+@wrong_router.post("", response_model=WrongQuestionOut, summary="加入错题本")
+def create_wrong_question(
+    payload: WrongQuestionCreate,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> WrongQuestionOut:
+    question = db.get(Question, payload.question_id)
+    if question is None:
+        raise HTTPException(status_code=404, detail="题目不存在")
+    existing = db.execute(
+        select(WrongQuestion).where(
+            WrongQuestion.user_id == user_id, WrongQuestion.question_id == payload.question_id
+        )
+    ).scalars().first()
+    if existing is None:
+        existing = WrongQuestion(user_id=user_id, question_id=payload.question_id, reason=payload.reason)
+        db.add(existing)
+    elif payload.reason:
+        existing.reason = payload.reason
+    db.commit()
+    db.refresh(existing)
+    return WrongQuestionOut.model_validate(existing)
+
+
+@wrong_router.patch("/{wrong_id}", response_model=WrongQuestionOut, summary="更新错题")
+def update_wrong_question(
+    wrong_id: int,
+    payload: WrongQuestionUpdate,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> WrongQuestionOut:
+    record = db.get(WrongQuestion, wrong_id)
+    if record is None or record.user_id != user_id:
+        raise HTTPException(status_code=404, detail="错题记录不存在")
+    if payload.reason is not None:
+        record.reason = payload.reason
+    if payload.mastery is not None:
+        record.mastery = payload.mastery
+    if payload.retry:
+        record.retry_count += 1
+        record.last_answered_at = datetime.now()
+    db.commit()
+    db.refresh(record)
+    return WrongQuestionOut.model_validate(record)
+
+
+@wrong_router.delete("/{wrong_id}", response_model=Message, summary="移出错题本")
+def delete_wrong_question(
+    wrong_id: int, db: Session = Depends(get_db), user_id: int = Depends(current_user_id)
+) -> Message:
+    record = db.get(WrongQuestion, wrong_id)
+    if record is None or record.user_id != user_id:
+        raise HTTPException(status_code=404, detail="错题记录不存在")
+    db.delete(record)
+    db.commit()
+    return Message(detail="已移出错题本")
+
+
+# ---------------- 收藏 ----------------
+
+
+@favorite_router.get("", response_model=Page[FavoriteOut], summary="收藏列表")
+def list_favorites(
+    keyword: str | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> Page[FavoriteOut]:
+    stmt = select(Favorite).where(Favorite.user_id == user_id)
+    if keyword:
+        like = f"%{keyword}%"
+        stmt = stmt.where(Favorite.question.has(Question.stem.like(like)))
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+    items = (
+        db.execute(
+            stmt.options(
+                selectinload(Favorite.question).selectinload(Question.primary_kp),
+                selectinload(Favorite.question).selectinload(Question.tags),
+            )
+            .order_by(Favorite.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        .scalars()
+        .all()
+    )
+    return Page[FavoriteOut](items=list(items), total=total, page=page, page_size=page_size)
+
+
+@favorite_router.post("", response_model=FavoriteOut, summary="收藏题目")
+def create_favorite(
+    payload: FavoriteCreate,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> FavoriteOut:
+    if db.get(Question, payload.question_id) is None:
+        raise HTTPException(status_code=404, detail="题目不存在")
+    existing = db.execute(
+        select(Favorite).where(Favorite.user_id == user_id, Favorite.question_id == payload.question_id)
+    ).scalars().first()
+    if existing is None:
+        existing = Favorite(user_id=user_id, question_id=payload.question_id, note=payload.note)
+        db.add(existing)
+    elif payload.note is not None:
+        existing.note = payload.note
+    db.commit()
+    db.refresh(existing)
+    return FavoriteOut.model_validate(existing)
+
+
+@favorite_router.patch("/{favorite_id}", response_model=FavoriteOut, summary="更新收藏笔记")
+def update_favorite(
+    favorite_id: int,
+    payload: FavoriteUpdate,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> FavoriteOut:
+    record = db.get(Favorite, favorite_id)
+    if record is None or record.user_id != user_id:
+        raise HTTPException(status_code=404, detail="收藏记录不存在")
+    record.note = payload.note
+    db.commit()
+    db.refresh(record)
+    return FavoriteOut.model_validate(record)
+
+
+@favorite_router.delete("/{favorite_id}", response_model=Message, summary="取消收藏")
+def delete_favorite(
+    favorite_id: int, db: Session = Depends(get_db), user_id: int = Depends(current_user_id)
+) -> Message:
+    record = db.get(Favorite, favorite_id)
+    if record is None or record.user_id != user_id:
+        raise HTTPException(status_code=404, detail="收藏记录不存在")
+    db.delete(record)
+    db.commit()
+    return Message(detail="已取消收藏")
+
+
+# ---------------- 作答记录 ----------------
+
+
+@answer_router.post("", response_model=AnswerOut, summary="记录作答")
+def create_answer(
+    payload: AnswerCreate,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> AnswerOut:
+    if db.get(Question, payload.question_id) is None:
+        raise HTTPException(status_code=404, detail="题目不存在")
+    record = UserAnswer(
+        user_id=user_id,
+        question_id=payload.question_id,
+        answer=payload.answer,
+        is_correct=payload.is_correct,
+        duration=payload.duration,
+        mode=payload.mode,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return AnswerOut.model_validate(record)
+
+
+@answer_router.get("", response_model=Page[AnswerOut], summary="作答历史")
+def list_answers(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> Page[AnswerOut]:
+    stmt = select(UserAnswer).where(UserAnswer.user_id == user_id)
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+    items = (
+        db.execute(stmt.order_by(UserAnswer.id.desc()).offset((page - 1) * page_size).limit(page_size))
+        .scalars()
+        .all()
+    )
+    return Page[AnswerOut](items=list(items), total=total, page=page, page_size=page_size)
+
+
+# ---------------- 学习计划 ----------------
+
+
+@plan_router.get("", response_model=list[StudyPlanOut], summary="学习计划列表")
+def list_plans(db: Session = Depends(get_db), user_id: int = Depends(current_user_id)) -> list[StudyPlanOut]:
+    plans = db.execute(
+        select(StudyPlan).where(StudyPlan.user_id == user_id).order_by(StudyPlan.id.desc())
+    ).scalars().all()
+    return [StudyPlanOut.model_validate(plan) for plan in plans]
+
+
+@plan_router.post("", response_model=StudyPlanOut, summary="创建学习计划")
+def create_plan(
+    payload: StudyPlanCreate,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> StudyPlanOut:
+    plan = StudyPlan(user_id=user_id, **payload.model_dump())
+    if plan.start_date is None:
+        plan.start_date = date.today()
+    db.add(plan)
+    db.commit()
+    db.refresh(plan)
+    return StudyPlanOut.model_validate(plan)
+
+
+@plan_router.patch("/{plan_id}", response_model=StudyPlanOut, summary="更新计划进度")
+def update_plan(
+    plan_id: int,
+    progress: int = Query(..., ge=0, le=100),
+    status: str | None = None,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(current_user_id),
+) -> StudyPlanOut:
+    plan = db.get(StudyPlan, plan_id)
+    if plan is None or plan.user_id != user_id:
+        raise HTTPException(status_code=404, detail="学习计划不存在")
+    plan.progress = progress
+    if status:
+        plan.status = status
+    db.commit()
+    db.refresh(plan)
+    return StudyPlanOut.model_validate(plan)
+
+
+@plan_router.delete("/{plan_id}", response_model=Message, summary="删除学习计划")
+def delete_plan(plan_id: int, db: Session = Depends(get_db), user_id: int = Depends(current_user_id)) -> Message:
+    plan = db.get(StudyPlan, plan_id)
+    if plan is None or plan.user_id != user_id:
+        raise HTTPException(status_code=404, detail="学习计划不存在")
+    db.delete(plan)
+    db.commit()
+    return Message(detail="已删除")
