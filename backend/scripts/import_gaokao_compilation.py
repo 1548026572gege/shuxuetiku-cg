@@ -37,6 +37,8 @@ TYPE_BY_SECTION = {
 MATH_RE = re.compile(r"(\$\$.*?\$\$|\$[^$]*\$|\\\[.*?\\\]|\\\(.*?\\\))", re.S)
 FIGURE_RE = re.compile(r"\\texfigure(?:\[[^\]]*\])?\{[^}]*\}")
 TEXFIGURE_PATH_RE = re.compile(r"\\texfigure(?:\[[^\]]*\])?\{([^}]*)\}")
+# 选项本身是图片时的写法：\choicetexfigure{...}
+CHOICE_FIGURE_PATH_RE = re.compile(r"\\choicetexfigure(?:\[[^\]]*\])?\{([^}]*)\}")
 # 题干里以命令形式给出的答案：\answer{B}
 INLINE_ANSWER_RE = re.compile(r"\\answer\s*\{([^{}]*)\}")
 
@@ -444,6 +446,11 @@ def parse_paper(path: Path, year: int, stats: dict) -> list[dict]:
             path = path.strip()
             if path and path not in figure_paths:
                 figure_paths.append(path)
+        option_figure_paths: list[str] = []
+        for path in CHOICE_FIGURE_PATH_RE.findall(item["raw_stem"]):
+            path = path.strip()
+            if path and path not in option_figure_paths:
+                option_figure_paths.append(path)
         difficulty = 2
         if len(analysis) > 300:
             difficulty = 3
@@ -468,6 +475,7 @@ def parse_paper(path: Path, year: int, stats: dict) -> list[dict]:
                 "source": ATTRIBUTION,
                 "status": 2,
                 "figure_paths": figure_paths,
+                "option_figure_paths": option_figure_paths,
             }
         )
     return records
@@ -549,7 +557,7 @@ def main() -> int:
         }
         inserted = skipped = updated = 0
         for rec in all_records:
-            rec = {k: v for k, v in rec.items() if k != "figure_paths"}
+            rec = {k: v for k, v in rec.items() if k not in ("figure_paths", "option_figure_paths")}
             obj = existing.get(rec["code"])
             if obj is not None:
                 if args.update:
