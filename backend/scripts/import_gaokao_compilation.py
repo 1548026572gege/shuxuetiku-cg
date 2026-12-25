@@ -45,7 +45,7 @@ INLINE_ANSWER_RE = re.compile(r"\\answer\s*\{([^{}]*)\}")
 
 
 def convert_lists(text: str) -> str:
-    """把 enumerate / itemize 环境转成带编号的连续文本。"""
+    """把 enumerate / itemize / circlelist 环境转成带编号的连续文本。"""
 
     def repl(m: re.Match) -> str:
         env, body = m.group(1), m.group(2)
@@ -54,9 +54,15 @@ def convert_lists(text: str) -> str:
             return ""
         if env == "enumerate":
             return " ".join(f"（{i}）{item}" for i, item in enumerate(items, start=1))
+        if env == "circlelist":
+            return " ".join(
+                f"{CIRCLED_NUM.get(str(i), f'（{i}）')} {item}" for i, item in enumerate(items, start=1)
+            )
         return " ".join(f"• {item}" for item in items)
 
-    return re.sub(r"\\begin\s*\{(enumerate|itemize)\}(.*?)\\end\s*\{\1\}", repl, text, flags=re.S)
+    return re.sub(
+        r"\\begin\s*\{(enumerate|itemize|circlelist)\}(.*?)\\end\s*\{\1\}", repl, text, flags=re.S
+    )
 
 
 def clean_math(expr: str) -> str:
@@ -86,7 +92,11 @@ def clean_math(expr: str) -> str:
     s = re.sub(r"\\(?:label|tag)\{[^}]*\}", " ", s)
     s = s.replace("\\! ", " ").replace("\\!", "")
     # 清理上游排版残留
-    s = re.sub(r"\{enumerate\}|\{itemize\}|\\end\s*\{(?:enumerate|itemize)\}", " ", s)
+    s = re.sub(
+        r"\{(?:enumerate|itemize|circlelist)\}|\\end\s*\{(?:enumerate|itemize|circlelist)\}",
+        " ",
+        s,
+    )
     s = re.sub(r"\\+\s*$", "", s)
     return s
 
@@ -238,6 +248,8 @@ FIG_GROUP_MACROS = [
     "bitmapinsertcaption",
     "bitmapinsertfigure",
     "bitmapinsert",
+    # 位图插图的版式声明：\FigureLayoutDeclare{路径}{宽度}{裁切框}
+    "FigureLayoutDeclare",
 ]
 MAKEBOX_RE = re.compile(r"\\makebox\s*(?:\[[^\]]*\])*\s*\{((?:[^{}]|\{[^{}]*\})*)\}")
 MULTICELL_RE = re.compile(
@@ -296,6 +308,9 @@ def clean_latex(tex: str, with_figure_note: bool = True) -> tuple[str, bool]:
         else:
             pieces.append(clean_text(piece))
     out = "".join(pieces)
+    # 兜底：列表环境与位图声明若仍有残留（如未配对的 \begin{circlelist}），一并清掉
+    out = re.sub(r"\s*\{(?:enumerate|itemize|circlelist)\}\s*", " ", out)
+    out = re.sub(r"\s*\{img[^{}]*\}\s*", " ", out)
     out = re.sub(r"\s+([，。；：、？！）】」])", r"\1", out)
     out = re.sub(r"([（【「])\s+", r"\1", out)
     out = re.sub(r"\s{2,}", " ", out).strip(" ，,、")
