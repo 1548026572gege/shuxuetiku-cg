@@ -102,7 +102,8 @@ def replace_circled(m: re.Match) -> str:
 DROP = (
     "par", "noindent", "indent", "clearpage", "newpage", "medskip", "smallskip", "bigskip",
     "vfill", "hfill", "centering", "selectfont", "normalfont", "rmfamily", "bfseries",
-    "itshape", "large", "Large", "small", "footnotesize", "refstepcounter",
+    "itshape", "large", "Large", "small", "footnotesize", "refstepcounter", "relax",
+    "raggedright", "raggedleft", "leavevmode",
 )
 
 
@@ -128,14 +129,164 @@ def clean_text(seg: str) -> str:
     s = s.replace("\\quad", " ").replace("\\qquad", " ")
     s = re.sub(r"\\[A-Za-z]+\s*", " ", s)
     s = s.replace("\\ ", " ").replace("~", " ")
+    # 文本片段里的空花括号只可能来自未识别的排版命令，直接丢弃
+    s = re.sub(r"\{\s*\}", " ", s)
     s = re.sub(r"[ \t\r\f\v]+", " ", s)
     s = re.sub(r"\s*\n\s*", " ", s)
+    return s
+
+
+# ---------- 结构预处理 ----------
+#
+# 题干是「文本 + 数学」混排，后续按 $...$ 切分后再分别清洗。若表格、行间公式
+# 等块级结构在切分之后才处理，它们会被数学片段切断而匹配不到配对的环境标签，
+# 于是留下 {center}{tabular}{cases} 之类的碎片。这里先按整块处理掉。
+
+TABULAR_ENVS = ("tabular", "tabularx")
+# 纯排版用途的环境，直接拆掉标签，保留里面的内容
+LAYOUT_ENV_RE = re.compile(
+    r"\\(?:begin|end)\s*\{(?:center|flushleft|flushright|quote|quotation|minipage|"
+    r"multicols|table|figure|tcolorbox|small|footnotesize|large|Large)\}"
+)
+# 上游模板的行间公式宏，等价于 \[ ... \]
+EXAMDISPLAY_CASES_RE = re.compile(
+    r"\\examdisplaycases(?:\s*\[[^\]]*\])?\s*\{([^{}]*)\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}", re.S
+)
+EXAMDISPLAY_ALIGNED_RE = re.compile(
+    r"\\examdisplayaligned(?:\s*\[[^\]]*\])?\s*\{((?:[^{}]|\{[^{}]*\})*)\}", re.S
+)
+EXAMDISPLAY_ARRAY_RE = re.compile(
+    r"\\examdisplayarray\s*\{([^{}]*)\}\s*\{([^{}]*)\}\s*"
+    r"\{((?:[^{}]|\{[^{}]*\})*)\}\s*\{([^{}]*)\}",
+    re.S,
+)
+
+
+def tabular_to_text(tex: str) -> str:
+    """把表格压成「单元格｜单元格；下一行」的线性文本，保留全部数据。
+
+    由内向外逐张折叠：先找最近一个 \\end{tabular}，它前面最近的 \\begin{tabular}
+    就是最内层表格，这样嵌套表格（单元格里再放表格）也能正确展开。
+    """
+    s = tex
+    while True:
+        env = next((e for e in TABULAR_ENVS if f"\\end{{{e}}}" in s), None)
+        if env is None:
+            return s
+        end_tag = f"\\end{{{env}}}"
+        begin_tag = f"\\begin{{{env}}}"
+        end = s.find(end_tag)
+        start = s.rfind(begin_tag, 0, end)
+        if start < 0:
+            return s
+        # 跳过可选的 [..] 与列格式说明 {..}（列格式里可能再套花括号）
+        i = strip_group_chain(s, start + len(begin_tag))
+        body = s[i:end]
+        rows = [
+            row.strip()
+            for row in re.split(r"\\\\\s*(?:\[[^\]]*\])?", body)
+            if row.strip()
+        ]
+        lines = ["｜".join(cell.strip() for cell in row.split("&")) for row in rows]
+        s = s[:start] + " （" + "；".join(lines) + "） " + s[end + len(end_tag) :]
+
+
+def strip_group_chain(s: str, start: int) -> int:
+    """从 start 起吃掉连续的 [可选参数] 与 {必选参数}，返回结束位置。"""
+    i = start
+    n = len(s)
+    while i < n:
+        while i < n and s[i] in " \t\r\n":
+            i += 1
+        if i >= n or s[i] not in "[{":
+            break
+        depth = 0
+        while i < n:
+            ch = s[i]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    i += 1
+                    break
+            elif ch == "]" and depth == 0:
+                i += 1
+                break
+            i += 1
+    return i
+
+
+def strip_macro_calls(tex: str, names: list[str]) -> str:
+    """整段删除指定宏及其后续参数链（用于插图、位图题注这类无法转写的内容）。"""
+    pattern = re.compile(r"\\(" + "|".join(names) + r")(?![A-Za-z])")
+    out: list[str] = []
+    pos = 0
+    for m in pattern.finditer(tex):
+        if m.start() < pos:
+            continue
+        out.append(tex[pos : m.start()])
+        pos = strip_group_chain(tex, m.end())
+    out.append(tex[pos:])
+    return "".join(out)
+
+
+FIG_GROUP_MACROS = [
+    "examfiguregroup",
+    "texinclude",
+    "bitmapfigure",
+    "bitmapinsertcaption",
+    "bitmapinsertfigure",
+    "bitmapinsert",
+]
+MAKEBOX_RE = re.compile(r"\\makebox\s*(?:\[[^\]]*\])*\s*\{((?:[^{}]|\{[^{}]*\})*)\}")
+MULTICELL_RE = re.compile(
+    r"\\(?:multicolumn|multirow)\s*\{[^{}]*\}\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}\s*"
+    r"\{((?:[^{}]|\{[^{}]*\})*)\}"
+)
+
+
+def preprocess_structures(tex: str) -> str:
+    s = tex
+    s = strip_macro_calls(s, FIG_GROUP_MACROS)
+    s = EXAMDISPLAY_CASES_RE.sub(
+        lambda m: f"${m.group(1)}\\begin{{cases}}{m.group(2)}\\end{{cases}}$", s
+    )
+    s = EXAMDISPLAY_ALIGNED_RE.sub(
+        lambda m: f"$\\begin{{aligned}}{m.group(1)}\\end{{aligned}}$", s
+    )
+    s = EXAMDISPLAY_ARRAY_RE.sub(
+        lambda m: (
+            f"${m.group(1)}\\begin{{array}}{{{m.group(2)}}}"
+            f"{m.group(3)}\\end{{array}}{m.group(4)}$"
+        ),
+        s,
+    )
+    s = MAKEBOX_RE.sub(lambda m: m.group(1), s)
+    s = MULTICELL_RE.sub(lambda m: m.group(1), s)
+    s = tabular_to_text(s)
+    s = LAYOUT_ENV_RE.sub(" ", s)
+    s = re.sub(r"\\(?:setlength|addtolength|renewcommand|newcommand)\s*\{[^{}]*\}\s*\{[^{}]*\}", " ", s)
+    # 排版参数赋值残留，如 parskip=0pt
+    s = re.sub(
+        r"\b(?:parindent|parskip|tabcolsep|arraystretch|fboxsep|fboxrule|"
+        r"leftskip|rightskip|lineskip|lineskiplimit|topskip|baselineskip|"
+        r"abovedisplayskip|belowdisplayskip|itemsep|parsep|topsep|partopsep|"
+        r"brokenpenalty|clubpenalty|widowpenalty|displaywidowpenalty|"
+        r"vbadness|hbadness|tolerance|emergencystretch|pretolerance|"
+        r"hyphenpenalty|exhyphenpenalty)\b"
+        r"\s*=\s*[-+]?[\d.]+\s*(?:pt|cm|mm|em|ex|bp|sp)?",
+        " ",
+        s,
+    )
+    s = re.sub(r"\\(?:tabcolsep|parindent|parskip)\b", " ", s)
     return s
 
 
 def clean_latex(tex: str, with_figure_note: bool = True) -> tuple[str, bool]:
     has_figure = bool(FIGURE_RE.search(tex))
     s = FIGURE_RE.sub(" ", tex)
+    s = preprocess_structures(s)
     s = convert_lists(s)
 
     pieces: list[str] = []
