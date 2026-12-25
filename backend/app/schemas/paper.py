@@ -94,6 +94,33 @@ class PaperItemOut(ORMModel):
     question: PaperQuestion
 
 
+class RealPaperQuestion(QuestionBrief):
+    answer: str
+    analysis: str | None = None
+    board_content: str | None = None
+    tips: str | None = None
+    pitfalls: str | None = None
+    summary: str | None = None
+    figure_urls: list[str] = []
+
+
+class RealPaperSection(BaseModel):
+    question_type: int
+    type_label: str
+    score: float
+    has_score: bool
+    items: list[RealPaperQuestion]
+
+
+class RealPaperDetail(BaseModel):
+    year: int
+    paper: str | None = None
+    title: str
+    question_count: int
+    total_score: float
+    sections: list[RealPaperSection]
+
+
 class PaperSummary(ORMModel):
     id: int
     title: str

@@ -26,6 +26,14 @@ const years = computed(() => {
     }))
 })
 
+function previewLink(paper: PaperGroup): string {
+  return `/papers/real?year=${paper.year}&paper=${encodeURIComponent(paper.paper ?? '')}`
+}
+
+function practiceLink(paper: PaperGroup): string {
+  return `/questions?year=${paper.year}&paper=${encodeURIComponent(paper.paper ?? '')}`
+}
+
 onMounted(async () => {
   try {
     const [paperData, myPaperData] = await Promise.all([api.getPapers(), api.listPapers()])
@@ -90,21 +98,21 @@ onMounted(async () => {
           </div>
 
           <div class="paper-grid">
-            <RouterLink
-              v-for="paper in group.items"
-              :key="`${paper.year}-${paper.paper}`"
-              :to="`/questions?year=${paper.year}&paper=${encodeURIComponent(paper.paper ?? '')}`"
-              class="paper-card card"
-            >
+            <div v-for="paper in group.items" :key="`${paper.year}-${paper.paper}`" class="paper-card card">
               <div class="paper-year">{{ paper.year }}</div>
               <div class="paper-info">
-                <h3 class="paper-name">{{ paper.paper ?? '未标注卷别' }}</h3>
+                <h3 class="paper-name">
+                  <RouterLink :to="previewLink(paper)">{{ paper.paper ?? '未标注卷别' }}</RouterLink>
+                </h3>
                 <p class="paper-meta small muted">
-                  {{ paper.question_count }} 题 · 合计 {{ paper.total_score }} 分
+                  {{ paper.question_count }} 题<span v-if="paper.total_score > 0"> · 合计 {{ paper.total_score }} 分</span>
                 </p>
+                <div class="paper-links">
+                  <RouterLink class="paper-action" :to="previewLink(paper)">整卷预览 →</RouterLink>
+                  <RouterLink class="paper-sub-action" :to="practiceLink(paper)">逐题练习</RouterLink>
+                </div>
               </div>
-              <span class="paper-action">开始练习 →</span>
-            </RouterLink>
+            </div>
           </div>
         </section>
 
@@ -225,13 +233,39 @@ onMounted(async () => {
   margin-bottom: 2px;
 }
 
+.paper-name a {
+  color: inherit;
+}
+
+.paper-name a:hover {
+  color: var(--c-primary);
+}
+
 .paper-meta {
   line-height: 1.5;
+}
+
+.paper-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
 }
 
 .paper-action {
   font-size: 12.5px;
   color: var(--c-accent);
   white-space: nowrap;
+}
+
+.paper-sub-action {
+  font-size: 12.5px;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+
+.paper-sub-action:hover {
+  color: var(--c-primary);
+  text-decoration: underline;
 }
 </style>

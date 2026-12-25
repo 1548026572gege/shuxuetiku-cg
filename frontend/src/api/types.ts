@@ -280,3 +280,24 @@ export interface PaperDetail extends PaperSummary {
   items: PaperItem[]
   config: Record<string, unknown> | null
 }
+
+export interface RealPaperQuestion extends PaperQuestion {
+  figure_urls: string[]
+}
+
+export interface RealPaperSection {
+  question_type: number
+  type_label: string
+  score: number
+  has_score: boolean
+  items: RealPaperQuestion[]
+}
+
+export interface RealPaperDetail {
+  year: number
+  paper: string | null
+  title: string
+  question_count: number
+  total_score: number
+  sections: RealPaperSection[]
+}

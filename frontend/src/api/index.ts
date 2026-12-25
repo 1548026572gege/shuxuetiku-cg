@@ -13,6 +13,7 @@ import type {
   QuestionBrief,
   QuestionDetail,
   QuestionFilters,
+  RealPaperDetail,
   StatsOverview,
   StudyPlan,
   TopicSummary,
@@ -56,6 +57,11 @@ export const api = {
 
   getPapers: (year?: number) =>
     http.get<PaperGroup[]>('/papers', { params: year ? { year } : {} }).then((r) => r.data),
+
+  getRealPaper: (year: number, paper?: string | null) =>
+    http
+      .get<RealPaperDetail>('/papers/real', { params: { year, paper: paper ?? undefined } })
+      .then((r) => r.data),
 
   getDictionaries: () => http.get<Dictionaries>('/meta/dictionaries').then((r) => r.data),
 

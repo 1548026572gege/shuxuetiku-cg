@@ -58,6 +58,12 @@ const router = createRouter({
       meta: { title: '试卷打印' },
     },
     {
+      path: '/papers/real',
+      name: 'paper-preview',
+      component: () => import('../views/PaperPreviewView.vue'),
+      meta: { title: '整卷预览' },
+    },
+    {
       path: '/models',
       name: 'models',
       component: () => import('../views/ModelsView.vue'),

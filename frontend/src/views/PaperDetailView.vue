@@ -156,7 +156,7 @@ onMounted(load)
         </div>
 
         <div class="action-group">
-          <button class="btn" @click="openPrint('question')">打印预览</button>
+          <button class="btn" @click="openPrint('question')">整卷预览 / 打印</button>
           <button
             v-for="version in PAPER_VERSIONS"
             :key="version.value"
