@@ -9,6 +9,10 @@ node_modules/
 frontend/dist/
 frontend/.env.local
 
+# 预渲染题目配图（由 backend/scripts/render_figures.py 生成）
+backend/app/static/figures/*
+!backend/app/static/figures/.gitkeep
+
 # 编辑器 / 系统
 .vscode/
 .idea/

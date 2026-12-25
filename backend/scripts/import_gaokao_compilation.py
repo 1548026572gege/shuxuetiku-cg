@@ -257,7 +257,11 @@ def parse_paper(path: Path, year: int, stats: dict) -> list[dict]:
         qtype = guess_type(item["section"], bool(options))
         if qtype == 3 and options:
             qtype = 1
-        figure_match = TEXFIGURE_PATH_RE.search(item["raw_stem"])
+        figure_paths: list[str] = []
+        for path in TEXFIGURE_PATH_RE.findall(item["raw_stem"]):
+            path = path.strip()
+            if path and path not in figure_paths:
+                figure_paths.append(path)
         difficulty = 2
         if len(analysis) > 300:
             difficulty = 3
@@ -281,7 +285,7 @@ def parse_paper(path: Path, year: int, stats: dict) -> list[dict]:
                 "region": region[:32],
                 "source": ATTRIBUTION,
                 "status": 2,
-                "figure_path": figure_match.group(1).strip() if figure_match else None,
+                "figure_paths": figure_paths,
             }
         )
     return records
@@ -357,7 +361,7 @@ def main() -> int:
         )
         inserted = skipped = 0
         for rec in all_records:
-            rec = {k: v for k, v in rec.items() if k != "figure_path"}
+            rec = {k: v for k, v in rec.items() if k != "figure_paths"}
             if rec["code"] in existing:
                 skipped += 1
                 continue

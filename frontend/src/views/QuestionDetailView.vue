@@ -22,7 +22,7 @@ const sourceText = computed(() =>
 // 有配图时去掉题干末尾的“（配图见原卷）”
 const displayStem = computed(() => {
   const stem = question.value?.stem ?? ''
-  return question.value?.figure_url
+  return question.value?.figure_urls?.length
     ? stem.replace(/\s*（配图见原卷）\s*$/, '')
     : stem
 })
@@ -124,9 +124,11 @@ watch(
           <MathText :text="displayStem" />
         </p>
 
-        <figure v-if="question.figure_url" class="figure">
-          <img :src="question.figure_url" alt="题目配图" loading="lazy" />
-        </figure>
+        <div v-if="question.figure_urls?.length" class="figures">
+          <figure v-for="(url, index) in question.figure_urls" :key="url" class="figure">
+            <img :src="url" :alt="`题目配图 ${index + 1}`" loading="lazy" />
+          </figure>
+        </div>
 
         <ul v-if="question.options?.length" class="options">
           <li v-for="option in question.options" :key="option.key" class="option">
@@ -272,6 +274,13 @@ watch(
 .stem {
   font-size: 17px;
   line-height: 2;
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
 }
 
 .figure {

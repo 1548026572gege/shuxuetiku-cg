@@ -225,10 +225,12 @@ def get_question(
 
     detail = QuestionDetail.model_validate(question)
     detail.relations = relations
-    figure = db.execute(
-        select(QuestionFigure).where(QuestionFigure.question_id == question_id)
-    ).scalars().first()
-    detail.figure_url = figure.url if figure else None
+    figures = db.execute(
+        select(QuestionFigure)
+        .where(QuestionFigure.question_id == question_id)
+        .order_by(QuestionFigure.sort_order, QuestionFigure.id)
+    ).scalars().all()
+    detail.figure_urls = [f.url for f in figures]
     detail.is_favorite = (
         db.execute(
             select(Favorite.id).where(Favorite.user_id == user_id, Favorite.question_id == question_id)

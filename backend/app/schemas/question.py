@@ -79,7 +79,7 @@ class QuestionDetail(QuestionBrief):
     summary: str | None = None
     pitfalls: str | None = None
     source: str | None = None
-    figure_url: str | None = None
+    figure_urls: list[str] = []
     knowledge_points: list[KnowledgePointBrief] = []
     relations: list[RelatedQuestion] = []
     is_favorite: bool = False

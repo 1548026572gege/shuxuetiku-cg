@@ -70,14 +70,15 @@ class Question(Base):
 
 
 class QuestionFigure(Base):
-    """题目配图：由 TikZ 源码预渲染成的 SVG。"""
+    """题目配图：由 TikZ 源码预渲染成的 SVG，一题可有多张。"""
 
     __tablename__ = "question_figure"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     question_id: Mapped[int] = mapped_column(
-        ForeignKey("question.id", ondelete="CASCADE"), unique=True, index=True
+        ForeignKey("question.id", ondelete="CASCADE"), index=True
     )
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
     url: Mapped[str] = mapped_column(String(255))
     source_path: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
