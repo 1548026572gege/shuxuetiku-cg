@@ -1,6 +1,7 @@
 """试卷导出：生成可打印的 HTML（题目版 / 答案版 / 解析版）。"""
 
 import html
+import re
 from datetime import date
 
 from app.core.constants import QUESTION_TYPES
@@ -47,6 +48,8 @@ body {
 .opt-key { font-weight: 700; }
 .answer-space { height: 44mm; margin: 4px 0 0 26px; border-bottom: 1px dashed #ddd; }
 .answer-space.short { height: 16mm; }
+.figures { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 0 26px; }
+.figures img { max-width: 100%; max-height: 58mm; border: 1px solid #e2e2e2; padding: 3px; background: #fff; }
 .answer-block, .analysis-block { margin: 6px 0 0 26px; padding: 8px 10px; font-size: 10.5pt; line-height: 1.85; }
 .answer-block { background: #f4f9f5; border-left: 3px solid #4c8a67; break-inside: avoid; }
 .analysis-block { background: #f6f8fb; border-left: 3px solid #4d7ba3; }
@@ -104,7 +107,12 @@ def _section_blocks(paper: Paper) -> list[tuple[int, list[PaperItem]]]:
     return sorted(grouped.items(), key=lambda pair: SECTION_ORDER.get(pair[0], 9))
 
 
-def _question_html(index: int, item: PaperItem, version: str) -> str:
+def _question_html(
+    index: int,
+    item: PaperItem,
+    version: str,
+    figures: dict[int, list[str]] | None = None,
+) -> str:
     question = item.question
     score = float(item.score or 0)
     is_long = question.question_type in (4, 5, 6)
@@ -121,6 +129,17 @@ def _question_html(index: int, item: PaperItem, version: str) -> str:
     space = ""
     if version == "question" and is_long:
         space = '<div class="answer-space"></div>'
+
+    figure_html = ""
+    urls = (figures or {}).get(question.id) or []
+    stem = question.stem or ""
+    if urls:
+        # 配图已随题目输出，去掉导入时为缺图预留的提示
+        stem = re.sub(r"\s*（配图见原卷）\s*$", "", stem)
+        imgs = "".join(
+            f'<img src="{_escape(url)}" alt="题目配图" />' for url in urls
+        )
+        figure_html = f'<div class="figures">{imgs}</div>'
 
     blocks: list[str] = []
     if version in ("answer", "analysis"):
@@ -149,14 +168,19 @@ def _question_html(index: int, item: PaperItem, version: str) -> str:
     return (
         f'<div class="question{long_class}">'
         f'<div class="q-line"><span class="q-no">{index}.</span>'
-        f'<span class="q-stem">{_math_paragraph(question.stem)}</span>'
+        f'<span class="q-stem">{_math_paragraph(stem)}</span>'
         f'<span class="q-score">（{score:g} 分）</span></div>'
-        f"{options}{space}{blocks_html}"
+        f"{options}{figure_html}{space}{blocks_html}"
         f"</div>"
     )
 
 
-def build_paper_html(paper: Paper, version: str, katex_base: str) -> str:
+def build_paper_html(
+    paper: Paper,
+    version: str,
+    katex_base: str,
+    figures: dict[int, list[str]] | None = None,
+) -> str:
     version_label = VERSION_LABELS.get(version, "题目版")
     sections = _section_blocks(paper)
 
@@ -171,7 +195,7 @@ def build_paper_html(paper: Paper, version: str, katex_base: str) -> str:
         )
         for item in items:
             index += 1
-            body_parts.append(_question_html(index, item, version))
+            body_parts.append(_question_html(index, item, version, figures))
 
     subtitle = (
         f'<p class="paper-subtitle">{_escape(paper.subtitle)}</p>' if paper.subtitle else ""

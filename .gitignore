@@ -13,6 +13,9 @@ frontend/.env.local
 backend/app/static/figures/*
 !backend/app/static/figures/.gitkeep
 
+# 导出的真题卷 PDF（由 backend/scripts/export_paper_pdfs.py 生成）
+pdf/
+
 # 编辑器 / 系统
 .vscode/
 .idea/
