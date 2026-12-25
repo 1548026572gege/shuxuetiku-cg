@@ -12,6 +12,10 @@ frontend/.env.local
 # 预渲染题目配图（由 backend/scripts/render_figures.py 生成）
 backend/app/static/figures/*
 !backend/app/static/figures/.gitkeep
+# 位图类配图没有可渲染的 TikZ 源码，取上游原图随仓库分发
+!backend/app/static/figures/2009/
+backend/app/static/figures/2009/*
+!backend/app/static/figures/2009/*.png
 
 # 导出的真题卷 PDF（由 backend/scripts/export_paper_pdfs.py 生成）
 pdf/
