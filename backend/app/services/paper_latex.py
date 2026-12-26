@@ -217,7 +217,7 @@ def build_latex(
 
             # 题干、选项、配图放进同一个 minipage：既保证每题独立成段，
             # 也避免配图被拆到下一页而与题干分离
-            lines = [r"\begin{minipage}{\textwidth}",
+            lines = [r"\par", r"\noindent\begin{minipage}{\textwidth}",
                      r"\noindent\textbf{%d.} %s" % (number, latex_text(stem))]
             if question.options:
                 lines.append(r"\begin{enumerate}[label=\Alph*.,leftmargin=2em,itemsep=1pt]")
@@ -255,6 +255,8 @@ def build_latex(
                         )
             if version == "question" and question.question_type in LONG_TYPES:
                 lines.append(r"\vspace{52mm}")
+            else:
+                lines.append(r"\vspace{3mm}")
             body.append("\n\n".join(lines))
 
     subtitle = latex_text(paper.subtitle) if paper.subtitle else ""
@@ -285,7 +287,8 @@ def build_latex(
         r"\quad 得分：\underline{\hspace{2.5cm}}\\[4mm]"
     )
 
-    tex = "\n".join(header + body + [r"\end{document}", ""])
+    # 题目块之间必须留空行（段落分隔），否则下一题的 minipage 会接排到上一段文字右侧
+    tex = "\n".join(header) + "\n" + "\n\n".join(body) + "\n" + r"\end{document}" + "\n"
     return tex, assets
 
 
