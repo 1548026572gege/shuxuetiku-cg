@@ -1,4 +1,4 @@
-"""教师人工批改：待批改队列与给分评语。
+"""教师人工批改：待批改队列、批改历史、统计与学生可见评分。
 
 演示环境暂不区分教师角色：只要登录即可进入队列并批改（页面上有小字说明）。
 """
@@ -8,17 +8,24 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, aliased, selectinload
 
 from app.api.deps import require_user_id
 from app.core.constants import QUESTION_TYPES, label
 from app.db.base import get_db
 from app.models.content import ContentAudit
 from app.models.learning import User, UserAnswer
-from app.models.question import Question
+from app.models.question import Question, QuestionFigure
 from app.schemas.common import Page
-from app.schemas.grading import GradeIn, GradeResult, PendingGradeItem
+from app.schemas.grading import (
+    GradeHistoryItem,
+    GradeIn,
+    GradeResult,
+    GradeSummary,
+    MyGradeItem,
+    PendingGradeItem,
+)
 from app.services.answers import collect_wrong_question
 
 router = APIRouter()
@@ -29,14 +36,28 @@ SOLVE_TYPES = (4, 5, 6)
 DEFAULT_MAX_SCORE = 10.0
 # 得分率低于该阈值视为未掌握，自动收录错题（与自动判分口径一致）
 PASS_RATIO = 0.6
+# 批改历史里的题干摘要长度
+STEM_DIGEST_LEN = 120
 
 
 def _max_score(question: Question) -> float:
     return float(question.score) if question.score is not None else DEFAULT_MAX_SCORE
 
 
-def _user_name(user: User) -> str:
+def _raw_max_score(value: float | None) -> float:
+    return float(value) if value is not None else DEFAULT_MAX_SCORE
+
+
+def _user_name(user: User | None) -> str:
+    if user is None:
+        return "未知用户"
     return user.nickname or user.username
+
+
+def _digest(text: str, limit: int = STEM_DIGEST_LEN) -> str:
+    """把题干压成单行摘要，超长截断。"""
+    flat = " ".join((text or "").split())
+    return flat if len(flat) <= limit else f"{flat[:limit]}…"
 
 
 def _ai_suggestions(db: Session, question_ids: list[int]) -> dict[int, str]:
@@ -55,10 +76,37 @@ def _ai_suggestions(db: Session, question_ids: list[int]) -> dict[int, str]:
     return result
 
 
+def _figure_map(db: Session, question_ids: list[int]) -> dict[int, list[str]]:
+    """批量取题目配图，按 sort_order 顺序聚合成 {题目 id: [图片 URL]}。"""
+    if not question_ids:
+        return {}
+    rows = db.execute(
+        select(QuestionFigure.question_id, QuestionFigure.url)
+        .where(QuestionFigure.question_id.in_(question_ids))
+        .order_by(QuestionFigure.sort_order, QuestionFigure.id)
+    ).all()
+    result: dict[int, list[str]] = {}
+    for question_id, url in rows:
+        result.setdefault(question_id, []).append(url)
+    return result
+
+
+def _apply_filters(stmt, question_type: int | None, keyword: str | None):
+    """题型与关键字筛选：题型限 4/5/6，关键字模糊匹配题号或题干。"""
+    if question_type is not None:
+        stmt = stmt.where(Question.question_type == question_type)
+    if keyword:
+        like = f"%{keyword.strip()}%"
+        stmt = stmt.where(or_(Question.code.like(like), Question.stem.like(like)))
+    return stmt
+
+
 @router.get("/grading/pending", response_model=Page[PendingGradeItem], summary="待人工批改的解答题作答")
 def list_pending_grades(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    question_type: int | None = Query(None, description="题型筛选：4 解答 / 5 证明 / 6 应用"),
+    keyword: str | None = Query(None, description="模糊匹配题号或题干"),
     db: Session = Depends(get_db),
     user_id: int = Depends(require_user_id),
 ) -> Page[PendingGradeItem]:
@@ -68,6 +116,7 @@ def list_pending_grades(
         .join(User, UserAnswer.user_id == User.id)
         .where(Question.question_type.in_(SOLVE_TYPES), UserAnswer.reviewed_at.is_(None))
     )
+    stmt = _apply_filters(stmt, question_type, keyword)
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
     rows = db.execute(
         stmt.options(selectinload(UserAnswer.question))
@@ -75,7 +124,9 @@ def list_pending_grades(
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
-    ai_map = _ai_suggestions(db, [record.question_id for record, _ in rows])
+    question_ids = [record.question_id for record, _ in rows]
+    ai_map = _ai_suggestions(db, question_ids)
+    figures = _figure_map(db, question_ids)
 
     items = [
         PendingGradeItem(
@@ -90,11 +141,134 @@ def list_pending_grades(
             student_name=_user_name(student),
             created_at=record.created_at,
             ai_suggestion=ai_map.get(question.id),
+            standard_answer=question.answer or "",
+            analysis=question.analysis,
+            figure_urls=figures.get(question.id, []),
         )
         for record, student in rows
         for question in [record.question]
     ]
     return Page[PendingGradeItem](items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("/grading/history", response_model=Page[GradeHistoryItem], summary="已批改的解答题记录")
+def list_graded_history(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    question_type: int | None = Query(None, description="题型筛选：4 解答 / 5 证明 / 6 应用"),
+    keyword: str | None = Query(None, description="模糊匹配题号或题干"),
+    db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
+) -> Page[GradeHistoryItem]:
+    student = aliased(User)
+    grader = aliased(User)
+    stmt = (
+        select(UserAnswer, Question, student, grader)
+        .join(Question, UserAnswer.question_id == Question.id)
+        .join(student, UserAnswer.user_id == student.id)
+        .outerjoin(grader, UserAnswer.grader_id == grader.id)
+        .where(Question.question_type.in_(SOLVE_TYPES), UserAnswer.reviewed_at.is_not(None))
+    )
+    stmt = _apply_filters(stmt, question_type, keyword)
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+    rows = db.execute(
+        stmt.order_by(UserAnswer.reviewed_at.desc(), UserAnswer.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+
+    items = [
+        GradeHistoryItem(
+            answer_id=record.id,
+            question_id=question.id,
+            question_code=question.code,
+            stem=_digest(question.stem),
+            student_name=_user_name(student_row),
+            score=float(record.score or 0),
+            max_score=_max_score(question),
+            comment=record.comment,
+            grader_name=_user_name(grader_row),
+            reviewed_at=record.reviewed_at,
+        )
+        for record, question, student_row, grader_row in rows
+    ]
+    return Page[GradeHistoryItem](items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("/grading/summary", response_model=GradeSummary, summary="批改台统计")
+def grading_summary(
+    db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
+) -> GradeSummary:
+    base = (
+        select(func.count())
+        .select_from(UserAnswer)
+        .join(Question, UserAnswer.question_id == Question.id)
+        .where(Question.question_type.in_(SOLVE_TYPES))
+    )
+    pending_total = db.execute(base.where(UserAnswer.reviewed_at.is_(None))).scalar_one()
+    reviewed_total = db.execute(base.where(UserAnswer.reviewed_at.is_not(None))).scalar_one()
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    reviewed_today = db.execute(
+        base.where(UserAnswer.reviewed_at.is_not(None), UserAnswer.reviewed_at >= today_start)
+    ).scalar_one()
+
+    # 平均得分率按已批改记录的 score / max_score 汇总，无数据返回 None
+    rows = db.execute(
+        select(UserAnswer.score, Question.score)
+        .join(Question, UserAnswer.question_id == Question.id)
+        .where(
+            Question.question_type.in_(SOLVE_TYPES),
+            UserAnswer.reviewed_at.is_not(None),
+            UserAnswer.score.is_not(None),
+        )
+    ).all()
+    earned = sum(float(score) for score, _ in rows)
+    full = sum(_raw_max_score(max_score) for _, max_score in rows)
+    average_score_rate = round(earned / full, 4) if full else None
+
+    return GradeSummary(
+        pending_total=pending_total,
+        reviewed_total=reviewed_total,
+        reviewed_today=reviewed_today,
+        average_score_rate=average_score_rate,
+    )
+
+
+@router.get(
+    "/grading/mine",
+    response_model=MyGradeItem | None,
+    summary="我在某题上最近一条教师批改",
+)
+def my_grade(
+    question_id: int = Query(..., description="题目 id"),
+    db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
+) -> MyGradeItem | None:
+    row = db.execute(
+        select(UserAnswer, Question, User)
+        .join(Question, UserAnswer.question_id == Question.id)
+        .outerjoin(User, UserAnswer.grader_id == User.id)
+        .where(
+            UserAnswer.user_id == user_id,
+            UserAnswer.question_id == question_id,
+            UserAnswer.reviewed_at.is_not(None),
+        )
+        .order_by(UserAnswer.reviewed_at.desc(), UserAnswer.id.desc())
+        .limit(1)
+    ).first()
+    if row is None:
+        return None
+    record, question, grader = row
+    return MyGradeItem(
+        answer_id=record.id,
+        question_id=question.id,
+        score=float(record.score or 0),
+        max_score=_max_score(question),
+        comment=record.comment,
+        grader_name=_user_name(grader),
+        reviewed_at=record.reviewed_at,
+    )
 
 
 @router.post("/grading/{answer_id}", response_model=GradeResult, summary="教师人工批改")

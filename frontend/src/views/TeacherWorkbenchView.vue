@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { api } from '../api'
 import type { AuditQueueItem, LiteracyItem, PendingGradeItem, WeakPointItem } from '../api/types'
+
+const router = useRouter()
 
 // 指标卡数据：哪个接口失败就把对应卡片降级为「—」，不影响其它模块
 const auditTotal = ref<number | null>(null)
@@ -19,12 +22,17 @@ const notice = ref('')
 const noticeError = ref(false)
 const busyId = ref<number | null>(null)
 
-const metrics = computed(() => [
+// 待批改卡片带跳转目标，点击直达批改台
+const metrics = computed<{ label: string; value: number | null; hint: string; to?: string }[]>(() => [
   { label: '待审内容', value: auditTotal.value, hint: 'AI / 人工产出的待审解析' },
-  { label: '待批改作答', value: gradingTotal.value, hint: '解答题排队等待给分' },
+  { label: '待批改作答', value: gradingTotal.value, hint: '解答题排队等待给分', to: '/grading' },
   { label: '题库题量', value: questionTotal.value, hint: '真题与母题合计' },
   { label: '薄弱考点', value: weakTotal.value, hint: '按薄弱分从高到低' },
 ])
+
+function openMetric(item: { to?: string }) {
+  if (item.to) void router.push(item.to)
+}
 
 function formatTime(value: string): string {
   return value.replace('T', ' ').slice(0, 16)
@@ -147,7 +155,13 @@ onMounted(async () => {
     <p v-if="notice" class="notice" :class="{ 'notice-error': noticeError }">{{ notice }}</p>
 
     <section class="stat-grid">
-      <article v-for="item in metrics" :key="item.label" class="stat-card card">
+      <article
+        v-for="item in metrics"
+        :key="item.label"
+        class="stat-card card"
+        :class="{ 'stat-card-link': item.to }"
+        @click="openMetric(item)"
+      >
         <span class="stat-label">{{ item.label }}</span>
         <strong class="stat-value">{{ item.value ?? '—' }}</strong>
         <span class="muted small">{{ item.hint }}</span>
@@ -363,6 +377,16 @@ onMounted(async () => {
   flex-direction: column;
   gap: 2px;
   padding: 16px 20px;
+}
+
+.stat-card-link {
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.stat-card-link:hover {
+  border-color: #c8d6e5;
+  transform: translateY(-1px);
 }
 
 .stat-label {

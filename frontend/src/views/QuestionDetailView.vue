@@ -2,7 +2,14 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
-import type { AiGradeResult, AnswerResult, AuditItem, QuestionDetail, QuestionVersionItem } from '../api/types'
+import type {
+  AiGradeResult,
+  AnswerResult,
+  AuditItem,
+  MyGradeItem,
+  QuestionDetail,
+  QuestionVersionItem,
+} from '../api/types'
 import MathText from '../components/MathText.vue'
 import GeometryBoard from '../components/GeometryBoard.vue'
 import { useAuthStore } from '../stores/auth'
@@ -79,15 +86,33 @@ async function load(id: number) {
   aiResult.value = null
   aiError.value = ''
   result.value = null
+  myGrade.value = null
   startedAt = Date.now()
   try {
     question.value = await api.getQuestion(id)
-    await loadHistory(id)
+    await Promise.all([loadHistory(id), loadMyGrade(id)])
   } catch (err) {
     error.value = (err as Error).message
   } finally {
     loading.value = false
   }
+}
+
+// 教师人工批改结果：登录后查当前用户在该题上最近一条已批改记录
+const myGrade = ref<MyGradeItem | null>(null)
+
+async function loadMyGrade(id: number) {
+  myGrade.value = null
+  if (!auth.token) return
+  try {
+    myGrade.value = await api.getMyGrade(id)
+  } catch {
+    myGrade.value = null
+  }
+}
+
+function formatGradeTime(value: string): string {
+  return value.replace('T', ' ').slice(0, 16)
 }
 
 // 内容版本与审核
@@ -477,6 +502,18 @@ watch(
         </div>
       </article>
 
+      <section v-if="myGrade" class="card card-pad teacher-grade">
+        <div class="row wrap gap-8">
+          <span class="chip chip-green">教师批改</span>
+          <strong class="teacher-score">{{ myGrade.score }} / {{ myGrade.max_score }} 分</strong>
+          <span class="spacer" />
+          <span class="muted small">{{ myGrade.grader_name }}</span>
+          <span class="muted small">{{ formatGradeTime(myGrade.reviewed_at) }}</span>
+        </div>
+        <p v-if="myGrade.comment" class="teacher-comment"><MathText :text="myGrade.comment" /></p>
+        <p v-else class="muted small">教师未填写评语</p>
+      </section>
+
       <transition name="fade">
         <div v-if="revealed" class="reveal">
           <section class="card card-pad answer-card">
@@ -836,6 +873,27 @@ watch(
 
 .notice {
   color: var(--c-green);
+}
+
+.teacher-grade {
+  margin-top: 14px;
+  border-color: #d8eadf;
+  background: linear-gradient(150deg, #f4faf6 0%, #ffffff 70%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.teacher-score {
+  font-size: 16px;
+  color: var(--c-green);
+  font-variant-numeric: tabular-nums;
+}
+
+.teacher-comment {
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--c-ink-soft);
 }
 
 .reveal {

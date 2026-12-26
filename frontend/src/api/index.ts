@@ -20,13 +20,16 @@ import type {
   ExamRecord,
   ExamResult,
   FavoriteItem,
+  GradeHistoryItem,
   GradeResult,
+  GradeSummary,
   HomeOverview,
   ImportBatch,
   ImportBatchDetail,
   ImportCommitResult,
   KPNode,
   LiteracyList,
+  MyGradeItem,
   PageResult,
   PaperDetail,
   PaperBlueprint,
@@ -233,12 +236,31 @@ export const api = {
   aiGrade: (payload: { question_id: number; answer: string; max_score?: number | null }) =>
     http.post<AiGradeResult>('/ai/grade', payload, { timeout: 120000 }).then((r) => r.data),
 
-  // 教师人工批改：待批改队列与给分
-  getPendingGrades: (params: { page?: number; page_size?: number }) =>
-    http.get<PageResult<PendingGradeItem>>('/grading/pending', { params }).then((r) => r.data),
+  // 教师人工批改：待批改队列、给分、批改历史与统计
+  getPendingGrades: (params: {
+    page?: number
+    page_size?: number
+    question_type?: number
+    keyword?: string
+  }) => http.get<PageResult<PendingGradeItem>>('/grading/pending', { params }).then((r) => r.data),
 
   gradeAnswer: (answerId: number, payload: { score: number; comment?: string | null }) =>
     http.post<GradeResult>(`/grading/${answerId}`, payload).then((r) => r.data),
+
+  getGradingHistory: (params: {
+    page?: number
+    page_size?: number
+    question_type?: number
+    keyword?: string
+  }) => http.get<PageResult<GradeHistoryItem>>('/grading/history', { params }).then((r) => r.data),
+
+  getGradingSummary: () => http.get<GradeSummary>('/grading/summary').then((r) => r.data),
+
+  // 学生在题目页查看自己的教师评分，未批改时返回 null
+  getMyGrade: (questionId: number) =>
+    http
+      .get<MyGradeItem | null>('/grading/mine', { params: { question_id: questionId } })
+      .then((r) => r.data),
 
   // 班级作业：建班、邀请码加入、按试卷布置作业、完成标记与提交名单
   getClasses: () => http.get<ClassSummary[]>('/classes').then((r) => r.data),

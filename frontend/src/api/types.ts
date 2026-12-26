@@ -542,11 +542,49 @@ export interface PendingGradeItem {
   created_at: string
   ai_suggestion: string | null
   ai_score: number | null
+  // 批改时对照用：参考答案、解析与题目配图
+  standard_answer: string
+  analysis: string | null
+  figure_urls: string[]
 }
 
 export interface GradeResult {
   answer_id: number
   score: number
+  comment: string | null
+  grader_name: string
+  reviewed_at: string
+}
+
+// 已批改记录（批改历史表格）
+export interface GradeHistoryItem {
+  answer_id: number
+  question_id: number
+  question_code: string
+  // 题干摘要，由后端截断
+  stem: string
+  student_name: string
+  score: number
+  max_score: number
+  comment: string | null
+  grader_name: string
+  reviewed_at: string
+}
+
+export interface GradeSummary {
+  pending_total: number
+  reviewed_total: number
+  reviewed_today: number
+  // 平均得分率按 0—1 返回，无数据时为 null
+  average_score_rate: number | null
+}
+
+// 当前学生在某题上最近一条教师批改
+export interface MyGradeItem {
+  answer_id: number
+  question_id: number
+  score: number
+  max_score: number
   comment: string | null
   grader_name: string
   reviewed_at: string

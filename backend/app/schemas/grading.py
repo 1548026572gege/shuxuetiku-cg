@@ -24,6 +24,10 @@ class PendingGradeItem(BaseModel):
     # 该题最新一条 AI 批改建议（content_audit 中 source="ai" 的 output），没有则为 None
     ai_suggestion: str | None = None
     ai_score: float | None = None
+    # 批改时对照用：参考答案、解析（可空）与题目配图
+    standard_answer: str = ""
+    analysis: str | None = None
+    figure_urls: list[str] = []
 
 
 class GradeIn(BaseModel):
@@ -38,6 +42,44 @@ class GradeResult(BaseModel):
 
     answer_id: int
     score: float
+    comment: str | None = None
+    grader_name: str
+    reviewed_at: datetime
+
+
+class GradeHistoryItem(BaseModel):
+    """一条已批改的解答题记录（批改历史列表用）。"""
+
+    answer_id: int
+    question_id: int
+    question_code: str
+    # 题干摘要，由后端截断（最多 120 字）
+    stem: str
+    student_name: str
+    score: float
+    max_score: float
+    comment: str | None = None
+    grader_name: str
+    reviewed_at: datetime
+
+
+class GradeSummary(BaseModel):
+    """批改台统计条。"""
+
+    pending_total: int
+    reviewed_total: int
+    reviewed_today: int
+    # 已批改记录的平均得分率（0—1），无数据时为 None
+    average_score_rate: float | None = None
+
+
+class MyGradeItem(BaseModel):
+    """当前学生在某道题上最近一条教师批改记录。"""
+
+    answer_id: int
+    question_id: int
+    score: float
+    max_score: float
     comment: str | None = None
     grader_name: str
     reviewed_at: datetime
