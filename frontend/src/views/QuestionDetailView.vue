@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
-import type { AnswerResult, QuestionDetail } from '../api/types'
+import type { AnswerResult, AuditItem, QuestionDetail, QuestionVersionItem } from '../api/types'
 import MathText from '../components/MathText.vue'
 import GeometryBoard from '../components/GeometryBoard.vue'
 import { useAuthStore } from '../stores/auth'
@@ -79,10 +79,119 @@ async function load(id: number) {
   startedAt = Date.now()
   try {
     question.value = await api.getQuestion(id)
+    await loadHistory(id)
   } catch (err) {
     error.value = (err as Error).message
   } finally {
     loading.value = false
+  }
+}
+
+// 内容版本与审核
+const versions = ref<QuestionVersionItem[]>([])
+const audits = ref<AuditItem[]>([])
+const versionBusy = ref(false)
+const auditFormOpen = ref(false)
+const auditOutput = ref('')
+const auditBusy = ref(false)
+
+async function loadHistory(id: number) {
+  try {
+    const [versionList, auditList] = await Promise.all([
+      api.getQuestionVersions(id),
+      api.getQuestionAudits(id),
+    ])
+    versions.value = versionList
+    audits.value = auditList
+  } catch {
+    versions.value = []
+    audits.value = []
+  }
+}
+
+function requireLogin(): boolean {
+  if (!auth.token) {
+    notice.value = '请先登录后再保存版本或提交审核'
+    return false
+  }
+  return true
+}
+
+async function saveVersion() {
+  const current = question.value
+  if (!current || !requireLogin()) return
+  const note = window.prompt('版本说明（可留空）', '手动保存')
+  if (note === null) return
+  versionBusy.value = true
+  try {
+    await api.saveQuestionVersion(current.id, note || '手动保存')
+    await loadHistory(current.id)
+    notice.value = '已保存当前内容为新版本'
+  } catch (err) {
+    notice.value = (err as Error).message
+  } finally {
+    versionBusy.value = false
+  }
+}
+
+async function submitAudit() {
+  const current = question.value
+  if (!current || !requireLogin()) return
+  if (!auditOutput.value.trim()) {
+    notice.value = '请先填写待审内容'
+    return
+  }
+  auditBusy.value = true
+  try {
+    await api.submitAudit(current.id, { output: auditOutput.value.trim(), source: 'manual' })
+    auditOutput.value = ''
+    auditFormOpen.value = false
+    await loadHistory(current.id)
+    notice.value = '已提交，等待审核'
+  } catch (err) {
+    notice.value = (err as Error).message
+  } finally {
+    auditBusy.value = false
+  }
+}
+
+async function reviewAudit(item: AuditItem, approve: boolean) {
+  const current = question.value
+  if (!current || !requireLogin()) return
+  const note = window.prompt(approve ? '审核意见（写入解析时留空即用默认说明）' : '驳回原因', '')
+  if (note === null) return
+  auditBusy.value = true
+  try {
+    await api.reviewAudit(item.id, {
+      approve,
+      note: note || null,
+      apply: approve,
+      target: 'analysis',
+    })
+    await loadHistory(current.id)
+    if (approve) question.value = await api.getQuestion(current.id)
+    notice.value = approve ? '已通过并写入解析，已生成版本' : '已驳回'
+  } catch (err) {
+    notice.value = (err as Error).message
+  } finally {
+    auditBusy.value = false
+  }
+}
+
+async function restoreTo(version: QuestionVersionItem) {
+  const current = question.value
+  if (!current || !requireLogin()) return
+  if (!window.confirm(`确定回滚到 v${version.version_no}？当前内容会先自动备份。`)) return
+  versionBusy.value = true
+  try {
+    await api.restoreQuestionVersion(version.id)
+    question.value = await api.getQuestion(current.id)
+    await loadHistory(current.id)
+    notice.value = `已回滚到 v${version.version_no}`
+  } catch (err) {
+    notice.value = (err as Error).message
+  } finally {
+    versionBusy.value = false
   }
 }
 
@@ -359,6 +468,73 @@ watch(
             </div>
             <p class="relation-stem"><MathText :text="relation.stem" /></p>
           </RouterLink>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">内容版本与审核</h2>
+          <div class="row gap-8">
+            <button class="btn btn-sm" :disabled="versionBusy" @click="saveVersion">保存当前版本</button>
+            <button class="btn btn-sm" @click="auditFormOpen = !auditFormOpen">
+              {{ auditFormOpen ? '取消' : '提交待审内容' }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="auditFormOpen" class="card card-pad audit-form">
+          <textarea
+            v-model="auditOutput"
+            rows="4"
+            placeholder="填写待审的解析文本，公式用 $...$ 包裹"
+          />
+          <div class="row wrap gap-8">
+            <button class="btn btn-primary btn-sm" :disabled="auditBusy" @click="submitAudit">
+              提交审核
+            </button>
+            <span class="muted small">审核通过后写入「解析」字段并自动生成版本快照</span>
+          </div>
+        </div>
+
+        <div v-if="audits.length" class="card card-pad">
+          <h3 class="mini-title">审核记录</h3>
+          <ul class="audit-list">
+            <li v-for="item in audits" :key="item.id">
+              <div class="row wrap gap-8">
+                <span
+                  class="chip"
+                  :class="item.status === 'approved' ? 'chip-green' : item.status === 'rejected' ? '' : 'chip-accent'"
+                >
+                  {{ item.status === 'approved' ? '已通过' : item.status === 'rejected' ? '已驳回' : '待审核' }}
+                </span>
+                <span class="chip">{{ item.source === 'ai' ? 'AI 生成' : '人工提交' }}</span>
+                <span class="muted small">{{ item.created_at.slice(0, 16).replace('T', ' ') }}</span>
+                <span v-if="item.reviewer_name" class="muted small">审核人：{{ item.reviewer_name }}</span>
+                <template v-if="item.status === 'pending'">
+                  <button class="btn btn-sm" :disabled="auditBusy" @click="reviewAudit(item, true)">通过</button>
+                  <button class="btn btn-sm" :disabled="auditBusy" @click="reviewAudit(item, false)">驳回</button>
+                </template>
+              </div>
+              <p class="audit-output"><MathText :text="item.output" /></p>
+              <p v-if="item.review_note" class="muted small">意见：{{ item.review_note }}</p>
+            </li>
+          </ul>
+        </div>
+
+        <div class="card card-pad">
+          <h3 class="mini-title">版本历史</h3>
+          <p v-if="!versions.length" class="muted small">
+            暂无版本记录，点「保存当前版本」建立基线。
+          </p>
+          <ul v-else class="version-list">
+            <li v-for="version in versions" :key="version.id">
+              <span class="version-no">v{{ version.version_no }}</span>
+              <span class="version-note">{{ version.change_note || '未填写说明' }}</span>
+              <span class="muted small">{{ version.created_at.slice(0, 16).replace('T', ' ') }}</span>
+              <span v-if="version.editor_name" class="muted small">{{ version.editor_name }}</span>
+              <button class="btn btn-sm" :disabled="versionBusy" @click="restoreTo(version)">回滚</button>
+            </li>
+          </ul>
         </div>
       </section>
 
@@ -662,5 +838,74 @@ watch(
 .fade-leave-to {
   opacity: 0;
   transform: translateY(-4px);
+}
+.mini-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.audit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.audit-form textarea {
+  width: 100%;
+  border: 1px solid var(--c-line, #e5e6eb);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.audit-list,
+.version-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.audit-list li {
+  border-bottom: 1px dashed var(--c-line, #e5e6eb);
+  padding-bottom: 10px;
+}
+
+.audit-list li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.audit-output {
+  margin: 6px 0 0;
+  line-height: 1.7;
+}
+
+.version-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.version-no {
+  font-weight: 700;
+  color: var(--c-primary, #1d4ed8);
+}
+
+.version-note {
+  flex: 1;
+  min-width: 160px;
+}
+
+.version-list .btn {
+  margin-left: auto;
 }
 </style>

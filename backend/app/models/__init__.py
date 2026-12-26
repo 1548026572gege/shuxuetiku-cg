@@ -1,3 +1,4 @@
+from app.models.content import ContentAudit, QuestionVersion
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, PaperRecord, StudyPlan, User, UserAnswer, WrongQuestion
 from app.models.paper import Paper, PaperItem
@@ -17,4 +18,6 @@ __all__ = [
     "PaperRecord",
     "Paper",
     "PaperItem",
+    "ContentAudit",
+    "QuestionVersion",
 ]

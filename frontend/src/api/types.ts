@@ -434,3 +434,26 @@ export interface AnswerSheetSpec {
   order: string[]
   warnings: string[]
 }
+
+export interface AuditItem {
+  id: number
+  question_id: number
+  source: string
+  model: string | null
+  status: string
+  output: string
+  review_note: string | null
+  reviewer_name: string | null
+  created_at: string
+  reviewed_at: string | null
+}
+
+export interface QuestionVersionItem {
+  id: number
+  question_id: number
+  version_no: number
+  change_note: string | null
+  editor_name: string | null
+  created_at: string
+  snapshot: Record<string, unknown>
+}

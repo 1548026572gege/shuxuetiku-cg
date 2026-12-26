@@ -4,6 +4,7 @@ import type {
   AnswerSheetSpec,
   AssembleDraft,
   AssembleRequest,
+  AuditItem,
   AuthResponse,
   AuthUser,
   Dictionaries,
@@ -20,6 +21,7 @@ import type {
   QuestionBrief,
   QuestionDetail,
   QuestionFilters,
+  QuestionVersionItem,
   RealPaperDetail,
   StatsOverview,
   StudyPlan,
@@ -70,6 +72,26 @@ export const api = {
     http.get<PageResult<QuestionBrief>>('/questions', { params }).then((r) => r.data),
 
   getQuestion: (id: number) => http.get<QuestionDetail>(`/questions/${id}`).then((r) => r.data),
+
+  getQuestionAudits: (id: number) =>
+    http.get<AuditItem[]>(`/questions/${id}/audits`).then((r) => r.data),
+
+  submitAudit: (id: number, payload: { output: string; source?: string; model?: string | null }) =>
+    http.post<AuditItem>(`/questions/${id}/audits`, payload).then((r) => r.data),
+
+  reviewAudit: (
+    auditId: number,
+    payload: { approve: boolean; note?: string | null; apply?: boolean; target?: string },
+  ) => http.post<AuditItem>(`/audits/${auditId}/review`, payload).then((r) => r.data),
+
+  getQuestionVersions: (id: number) =>
+    http.get<QuestionVersionItem[]>(`/questions/${id}/versions`).then((r) => r.data),
+
+  saveQuestionVersion: (id: number, note?: string | null) =>
+    http.post<QuestionVersionItem>(`/questions/${id}/versions`, { note }).then((r) => r.data),
+
+  restoreQuestionVersion: (versionId: number) =>
+    http.post<QuestionVersionItem>(`/versions/${versionId}/restore`).then((r) => r.data),
 
   getFilters: () => http.get<QuestionFilters>('/questions/filters').then((r) => r.data),
 
