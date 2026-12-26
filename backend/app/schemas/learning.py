@@ -28,6 +28,9 @@ class AnswerOut(ORMModel):
     # 本次作答是否由服务端判定、是否因此自动收录进错题本
     auto_judged: bool = False
     auto_collected: bool = False
+    # 错题复习模式下的复习进度
+    review_stage: int | None = None
+    next_review_at: datetime | None = None
 
 
 class WrongQuestionCreate(BaseModel):
@@ -47,6 +50,9 @@ class WrongQuestionOut(ORMModel):
     reason: str | None = None
     retry_count: int
     mastery: int
+    review_stage: int = 0
+    next_review_at: datetime | None = None
+    due: bool = False
     last_answered_at: datetime | None = None
     created_at: datetime
     question: QuestionBrief

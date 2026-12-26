@@ -95,8 +95,13 @@ export const api = {
 
   getDictionaries: () => http.get<Dictionaries>('/meta/dictionaries').then((r) => r.data),
 
-  listWrongQuestions: (params: { mastery?: number; reason?: string; page?: number; page_size?: number }) =>
-    http.get<PageResult<WrongQuestionItem>>('/wrong-questions', { params }).then((r) => r.data),
+  listWrongQuestions: (params: {
+    mastery?: number
+    reason?: string
+    due_only?: boolean
+    page?: number
+    page_size?: number
+  }) => http.get<PageResult<WrongQuestionItem>>('/wrong-questions', { params }).then((r) => r.data),
 
   addWrongQuestion: (questionId: number, reason?: string) =>
     http.post<WrongQuestionItem>('/wrong-questions', { question_id: questionId, reason }).then((r) => r.data),

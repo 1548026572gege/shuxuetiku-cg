@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.learning import UserAnswer, WrongQuestion
 from app.models.question import Question
 from app.services.judge import judge_answer
+from app.services.review import apply_review_result, schedule_new
 
 
 def submit_answer(
@@ -20,10 +21,11 @@ def submit_answer(
     self_assessment: bool | None = None,
     mode: str = "practice",
     duration: int | None = None,
-) -> tuple[UserAnswer, bool | None, bool]:
+) -> tuple[UserAnswer, bool | None, bool, WrongQuestion | None]:
     """写入一条作答记录。
 
-    返回 (作答记录, 最终判定, 是否新收录/更新了错题)。最终判定为 None 表示未判分。
+    返回 (作答记录, 最终判定, 是否新收录/更新了错题, 错题记录)。最终判定为 None 表示未判分。
+    `mode="review"` 时按 1/3/7/15 天规则推进或重置复习计划。
     只 flush 不 commit，事务由调用方统一提交。
     """
     judged = judge_answer(question.question_type, question.answer, answer)
@@ -40,20 +42,26 @@ def submit_answer(
     db.add(record)
 
     auto_collected = False
+    auto_collected = False
+    wrong: WrongQuestion | None = None
     if final is not None:
         wrong = db.execute(
             select(WrongQuestion).where(
                 WrongQuestion.user_id == user_id, WrongQuestion.question_id == question.id
             )
         ).scalars().first()
-        if final is False:
-            if wrong is None:
-                wrong = WrongQuestion(user_id=user_id, question_id=question.id, reason="自动收录")
-                db.add(wrong)
-            wrong.last_answered_at = datetime.now()
+        if final is False and wrong is None:
+            wrong = WrongQuestion(user_id=user_id, question_id=question.id, reason="自动收录")
+            schedule_new(wrong)
+            db.add(wrong)
             auto_collected = True
-        elif wrong is not None:
-            wrong.last_answered_at = datetime.now()
+
+        if wrong is not None:
+            if mode == "review":
+                apply_review_result(wrong, final)
+            else:
+                wrong.last_answered_at = datetime.now()
+                auto_collected = auto_collected or final is False
 
     db.flush()
-    return record, final, auto_collected
+    return record, final, auto_collected, wrong

@@ -48,7 +48,7 @@ def submit_exam(
         self_assessment = (
             False if is_objective and not (user_answer or "").strip() else None
         )
-        _, final, collected = submit_answer(
+        _, final, collected, _ = submit_answer(
             db, user_id, question, user_answer, self_assessment=self_assessment, mode="exam", duration=None
         )
         wrong_collected += int(collected)

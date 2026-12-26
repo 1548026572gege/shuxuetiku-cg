@@ -46,6 +46,8 @@ class WrongQuestion(Base):
     reason: Mapped[str | None] = mapped_column(String(32))  # 错因
     retry_count: Mapped[int] = mapped_column(Integer, default=0)
     mastery: Mapped[int] = mapped_column(Integer, default=0)  # 0 未掌握 / 1 复习中 / 2 已掌握
+    review_stage: Mapped[int] = mapped_column(Integer, default=0)  # 已答对的复习次数（0—4）
+    next_review_at: Mapped[datetime | None] = mapped_column(DateTime)  # 下次复习时间
     last_answered_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

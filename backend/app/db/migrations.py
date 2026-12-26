@@ -15,19 +15,34 @@ DEMO_PASSWORD = "demo123456"
 def run_migrations() -> None:
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
-    if "user" not in tables:
-        return
 
-    columns = {column["name"] for column in inspector.get_columns("user")}
     with engine.begin() as conn:
-        if "password_hash" not in columns:
-            conn.execute(text("ALTER TABLE user ADD COLUMN password_hash VARCHAR(128)"))
+        if "user" in tables:
+            columns = {column["name"] for column in inspector.get_columns("user")}
+            if "password_hash" not in columns:
+                conn.execute(text("ALTER TABLE user ADD COLUMN password_hash VARCHAR(128)"))
 
-        needs_demo_password = conn.execute(
-            text("SELECT 1 FROM user WHERE username = 'demo' AND password_hash IS NULL")
-        ).first()
-        if needs_demo_password:
+            needs_demo_password = conn.execute(
+                text("SELECT 1 FROM user WHERE username = 'demo' AND password_hash IS NULL")
+            ).first()
+            if needs_demo_password:
+                conn.execute(
+                    text("UPDATE user SET password_hash = :password_hash WHERE username = 'demo'"),
+                    {"password_hash": hash_password(DEMO_PASSWORD)},
+                )
+
+        if "wrong_question" in tables:
+            columns = {column["name"] for column in inspector.get_columns("wrong_question")}
+            if "review_stage" not in columns:
+                conn.execute(
+                    text("ALTER TABLE wrong_question ADD COLUMN review_stage INTEGER NOT NULL DEFAULT 0")
+                )
+            if "next_review_at" not in columns:
+                conn.execute(text("ALTER TABLE wrong_question ADD COLUMN next_review_at DATETIME"))
+            # 存量错题安排到「首次复习」：入库后 1 天
             conn.execute(
-                text("UPDATE user SET password_hash = :password_hash WHERE username = 'demo'"),
-                {"password_hash": hash_password(DEMO_PASSWORD)},
+                text(
+                    "UPDATE wrong_question SET next_review_at = datetime(created_at, '+1 day') "
+                    "WHERE next_review_at IS NULL AND mastery < 2"
+                )
             )

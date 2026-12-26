@@ -27,11 +27,20 @@ let startedAt = Date.now()
 const isChoice = computed(() => [1, 2].includes(question.value?.question_type ?? 0))
 const isMultiple = computed(() => question.value?.question_type === 2)
 const isFill = computed(() => question.value?.question_type === 3)
+const reviewMode = computed(() => route.query.mode === 'review')
 const correctKeys = computed(() => new Set(question.value?.answer?.match(/[A-E]/g) ?? []))
 
 const resultText = computed(() => {
   const current = result.value
   if (!current) return ''
+  if (reviewMode.value && current.review_stage !== null && current.review_stage !== undefined) {
+    if (current.is_correct === false) return '回答错误，复习进度已重置，1 天后再复习'
+    if (current.is_correct === true) {
+      if (current.review_stage >= 4) return '回答正确！四个复习阶段全部完成，标记为已掌握'
+      const next = current.next_review_at ? `，下次复习 ${current.next_review_at.slice(0, 10)}` : ''
+      return `回答正确！复习进度 ${current.review_stage}/4${next}`
+    }
+  }
   if (current.is_correct === true) return '回答正确！'
   if (current.is_correct === false) {
     return current.auto_collected ? '回答错误，已自动收录到错题本' : '回答错误'
@@ -96,7 +105,7 @@ async function submitAnswer(selfAssessment?: boolean) {
       answer: isChoice.value ? selected.value.join('') : isFill.value ? fillAnswer.value : null,
       is_correct: selfAssessment ?? null,
       duration: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
-      mode: 'practice',
+      mode: reviewMode.value ? 'review' : 'practice',
     })
     revealed.value = true
     if (result.value.auto_collected) question.value.in_wrong_book = true
@@ -174,6 +183,7 @@ watch(
           <span class="chip" v-if="question.stage">{{ question.stage }}</span>
           <span class="chip" v-if="question.score">{{ question.score }} 分</span>
           <span class="chip" v-if="question.duration">建议 {{ Math.round(question.duration / 60) }} 分钟</span>
+          <span v-if="reviewMode" class="chip chip-accent">错题复习</span>
         </div>
         <span class="muted small">{{ question.source_label }}</span>
       </div>

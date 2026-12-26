@@ -25,6 +25,7 @@ from app.schemas.learning import (
 from app.services.answers import submit_answer
 from app.services.judge import judge_answer
 from app.services.knowledge import get_descendant_ids
+from app.services.review import schedule_new
 
 wrong_router = APIRouter()
 favorite_router = APIRouter()
@@ -37,6 +38,16 @@ _QUESTION_LOADS = (
 )
 
 
+def _wrong_out(record: WrongQuestion) -> WrongQuestionOut:
+    out = WrongQuestionOut.model_validate(record)
+    out.due = (
+        record.mastery < 2
+        and record.next_review_at is not None
+        and record.next_review_at <= datetime.now()
+    )
+    return out
+
+
 # ---------------- 错题本 ----------------
 
 
@@ -45,6 +56,7 @@ def list_wrong_questions(
     mastery: int | None = None,
     reason: str | None = None,
     kp_id: int | None = None,
+    due_only: bool = False,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -53,6 +65,12 @@ def list_wrong_questions(
     stmt = select(WrongQuestion).where(WrongQuestion.user_id == user_id)
     if mastery is not None:
         stmt = stmt.where(WrongQuestion.mastery == mastery)
+    if due_only:
+        stmt = stmt.where(
+            WrongQuestion.mastery < 2,
+            WrongQuestion.next_review_at.is_not(None),
+            WrongQuestion.next_review_at <= datetime.now(),
+        )
     if reason:
         stmt = stmt.where(WrongQuestion.reason == reason)
     if kp_id is not None:
@@ -73,7 +91,9 @@ def list_wrong_questions(
         .scalars()
         .all()
     )
-    return Page[WrongQuestionOut](items=list(items), total=total, page=page, page_size=page_size)
+    return Page[WrongQuestionOut](
+        items=[_wrong_out(item) for item in items], total=total, page=page, page_size=page_size
+    )
 
 
 @wrong_router.post("", response_model=WrongQuestionOut, summary="加入错题本")
@@ -92,12 +112,31 @@ def create_wrong_question(
     ).scalars().first()
     if existing is None:
         existing = WrongQuestion(user_id=user_id, question_id=payload.question_id, reason=payload.reason)
+        schedule_new(existing)
         db.add(existing)
     elif payload.reason:
         existing.reason = payload.reason
     db.commit()
     db.refresh(existing)
-    return WrongQuestionOut.model_validate(existing)
+    return _wrong_out(existing)
+
+
+@wrong_router.get("/due", response_model=list[WrongQuestionOut], summary="到期复习的错题")
+def list_due_wrong_questions(
+    db: Session = Depends(get_db), user_id: int = Depends(require_user_id)
+) -> list[WrongQuestionOut]:
+    records = db.execute(
+        select(WrongQuestion)
+        .where(
+            WrongQuestion.user_id == user_id,
+            WrongQuestion.mastery < 2,
+            WrongQuestion.next_review_at.is_not(None),
+            WrongQuestion.next_review_at <= datetime.now(),
+        )
+        .options(*_QUESTION_LOADS)
+        .order_by(WrongQuestion.next_review_at)
+    ).scalars().all()
+    return [_wrong_out(record) for record in records]
 
 
 @wrong_router.patch("/{wrong_id}", response_model=WrongQuestionOut, summary="更新错题")
@@ -114,12 +153,17 @@ def update_wrong_question(
         record.reason = payload.reason
     if payload.mastery is not None:
         record.mastery = payload.mastery
+        if payload.mastery == 2:
+            record.review_stage = 4
+            record.next_review_at = None
+        elif record.next_review_at is None:
+            schedule_new(record)
     if payload.retry:
         record.retry_count += 1
         record.last_answered_at = datetime.now()
     db.commit()
     db.refresh(record)
-    return WrongQuestionOut.model_validate(record)
+    return _wrong_out(record)
 
 
 @wrong_router.delete("/{wrong_id}", response_model=Message, summary="移出错题本")
@@ -228,7 +272,7 @@ def create_answer(
     if question is None:
         raise HTTPException(status_code=404, detail="题目不存在")
 
-    record, final, auto_collected = submit_answer(
+    record, final, auto_collected, wrong = submit_answer(
         db,
         user_id,
         question,
@@ -243,6 +287,9 @@ def create_answer(
     result.is_correct = final
     result.auto_judged = judge_answer(question.question_type, question.answer, payload.answer) is not None
     result.auto_collected = auto_collected
+    if wrong is not None:
+        result.review_stage = wrong.review_stage
+        result.next_review_at = wrong.next_review_at
     return result
 
 

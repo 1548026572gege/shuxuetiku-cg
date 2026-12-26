@@ -9,6 +9,7 @@ const data = ref<PageResult<WrongQuestionItem>>({ items: [], total: 0, page: 1, 
 const loading = ref(true)
 const error = ref('')
 const activeMastery = ref<number | undefined>(undefined)
+const dueOnly = ref(false)
 const busyId = ref<number | null>(null)
 
 function masteryChipClass(mastery: number): string {
@@ -17,12 +18,20 @@ function masteryChipClass(mastery: number): string {
   return 'chip-red'
 }
 
+function reviewText(item: WrongQuestionItem): string {
+  if (item.mastery === 2) return '四个复习阶段已完成'
+  const stage = `复习 ${item.review_stage}/4`
+  if (item.due) return `${stage} · 到期该复习了`
+  return item.next_review_at ? `${stage} · 下次 ${item.next_review_at.slice(0, 10)}` : stage
+}
+
 async function load() {
   loading.value = true
   error.value = ''
   try {
     data.value = await api.listWrongQuestions({
       mastery: activeMastery.value,
+      due_only: dueOnly.value || undefined,
       page_size: 50,
     })
   } catch (err) {
@@ -32,8 +41,9 @@ async function load() {
   }
 }
 
-async function switchTab(mastery: number | undefined) {
+async function switchTab(mastery: number | undefined, due = false) {
   activeMastery.value = mastery
+  dueOnly.value = due
   await load()
 }
 
@@ -42,6 +52,9 @@ async function toggleMastery(item: WrongQuestionItem) {
   try {
     const updated = await api.updateWrongQuestion(item.id, { mastery: item.mastery === 2 ? 0 : 2 })
     item.mastery = updated.mastery
+    item.review_stage = updated.review_stage
+    item.next_review_at = updated.next_review_at
+    item.due = updated.due
   } catch (err) {
     error.value = (err as Error).message
   } finally {
@@ -83,13 +96,16 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h1 class="page-title">错题本</h1>
-        <p class="page-subtitle">做错 → 自动收录 → 标注错因 → 重做验证 → 变式巩固 → 掌握后归档</p>
+        <p class="page-subtitle">做错 → 自动收录 → 标注错因 → 按 1/3/7/15 天间隔复习 → 四次答对后归档</p>
       </div>
       <span class="muted small">共 {{ data.total }} 道错题</span>
     </div>
 
     <div class="tabs">
-      <button class="tab" :class="{ active: activeMastery === undefined }" @click="switchTab(undefined)">全部</button>
+      <button class="tab" :class="{ active: activeMastery === undefined && !dueOnly }" @click="switchTab(undefined)">
+        全部
+      </button>
+      <button class="tab" :class="{ active: dueOnly }" @click="switchTab(undefined, true)">到期复习</button>
       <button
         v-for="level in MASTERY_LEVELS"
         :key="level.value"
@@ -112,6 +128,7 @@ onMounted(load)
           <span class="chip">{{ item.question.origin }}</span>
           <span class="chip">{{ item.question.difficulty_label }}</span>
           <span class="spacer" />
+          <span class="muted small" :class="{ 'due-text': item.due }">{{ reviewText(item) }}</span>
           <span class="muted small">重做 {{ item.retry_count }} 次</span>
         </div>
 
@@ -120,7 +137,9 @@ onMounted(load)
         </RouterLink>
 
         <div class="row wrap gap-8 wrong-actions">
-          <RouterLink class="btn btn-sm btn-primary" :to="`/questions/${item.question_id}`">重做并看解析</RouterLink>
+          <RouterLink class="btn btn-sm btn-primary" :to="`/questions/${item.question_id}?mode=review`">
+            重做并自动判分
+          </RouterLink>
           <button class="btn btn-sm" :disabled="busyId === item.id" @click="retry(item)">标记重做一次</button>
           <button class="btn btn-sm" :disabled="busyId === item.id" @click="toggleMastery(item)">
             {{ item.mastery === 2 ? '标记为未掌握' : '标记为已掌握' }}
@@ -196,6 +215,11 @@ onMounted(load)
 .wrong-actions {
   padding-top: 12px;
   border-top: 1px dashed var(--c-line);
+}
+
+.due-text {
+  color: #b23c26;
+  font-weight: 600;
 }
 
 .empty-card {

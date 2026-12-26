@@ -30,6 +30,8 @@ export interface AnswerResult {
   is_correct: boolean | null
   auto_judged: boolean
   auto_collected: boolean
+  review_stage: number | null
+  next_review_at: string | null
   duration: number | null
   mode: string
   created_at: string
@@ -161,6 +163,9 @@ export interface WrongQuestionItem {
   reason: string | null
   retry_count: number
   mastery: number
+  review_stage: number
+  next_review_at: string | null
+  due: boolean
   last_answered_at: string | null
   created_at: string
   question: QuestionBrief
