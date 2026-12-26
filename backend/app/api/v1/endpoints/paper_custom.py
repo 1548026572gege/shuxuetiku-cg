@@ -13,12 +13,14 @@ from app.schemas.common import Message
 from app.schemas.paper import (
     AssembleDraft,
     AssembleRequest,
+    PaperBlueprint,
     PaperCreate,
     PaperDetail,
     PaperItemUpdate,
     PaperSummary,
     PaperUpdate,
 )
+from app.services.blueprint import build_blueprint
 from app.services.paper import assemble_draft, create_paper, load_paper, recalc_paper
 from app.services.paper_export import VERSION_LABELS, build_paper_html
 from app.services.pdf import html_to_pdf
@@ -62,6 +64,11 @@ def save_paper(
 @router.get("/custom/{paper_id}", response_model=PaperDetail, summary="试卷详情")
 def get_paper(paper_id: int, db: Session = Depends(get_db)) -> PaperDetail:
     return PaperDetail.model_validate(_ensure_paper(db, paper_id))
+
+
+@router.get("/custom/{paper_id}/blueprint", response_model=PaperBlueprint, summary="双向细目表与覆盖检查")
+def get_blueprint(paper_id: int, db: Session = Depends(get_db)) -> PaperBlueprint:
+    return build_blueprint(db, _ensure_paper(db, paper_id))
 
 
 @router.patch("/custom/{paper_id}", response_model=PaperDetail, summary="更新试卷信息")

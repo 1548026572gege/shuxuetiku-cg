@@ -364,3 +364,51 @@ export interface ExamRecord {
   duration: number | null
   created_at: string
 }
+
+export interface BlueprintColumn {
+  question_type: number
+  label: string
+}
+
+export interface BlueprintCell {
+  question_type: number
+  count: number
+  score: number
+}
+
+export interface BlueprintRow {
+  module_name: string
+  total_count: number
+  total_score: number
+  cells: BlueprintCell[]
+}
+
+export interface BlueprintItem {
+  order_no: number
+  question_id: number
+  code: string
+  type_label: string
+  score: number | null
+  difficulty: number
+  module_name: string
+  kp_names: string[]
+}
+
+export interface BlueprintCheck {
+  name: string
+  expected: string
+  actual: string
+  passed: boolean
+}
+
+export interface PaperBlueprint {
+  paper_id: number
+  title: string
+  question_count: number
+  total_score: number
+  columns: BlueprintColumn[]
+  rows: BlueprintRow[]
+  items: BlueprintItem[]
+  checks: BlueprintCheck[]
+  warnings: string[]
+}

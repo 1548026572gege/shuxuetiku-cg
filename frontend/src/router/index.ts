@@ -59,6 +59,12 @@ const router = createRouter({
       meta: { title: '试卷打印' },
     },
     {
+      path: '/papers/custom/:id(\\d+)/blueprint',
+      name: 'paper-blueprint',
+      component: () => import('../views/PaperBlueprintView.vue'),
+      meta: { title: '双向细目表' },
+    },
+    {
       path: '/papers/real',
       name: 'paper-preview',
       component: () => import('../views/PaperPreviewView.vue'),

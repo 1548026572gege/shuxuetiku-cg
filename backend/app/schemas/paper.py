@@ -136,3 +136,51 @@ class PaperSummary(ORMModel):
 class PaperDetail(PaperSummary):
     items: list[PaperItemOut] = []
     config: dict | None = None
+
+
+class BlueprintColumn(BaseModel):
+    question_type: int
+    label: str
+
+
+class BlueprintCell(BaseModel):
+    question_type: int
+    count: int = 0
+    score: float = 0
+
+
+class BlueprintRow(BaseModel):
+    module_name: str
+    total_count: int = 0
+    total_score: float = 0
+    cells: list[BlueprintCell] = []
+
+
+class BlueprintItem(BaseModel):
+    order_no: int
+    question_id: int
+    code: str
+    type_label: str
+    score: float | None = None
+    difficulty: int
+    module_name: str
+    kp_names: list[str] = []
+
+
+class BlueprintCheck(BaseModel):
+    name: str
+    expected: str
+    actual: str
+    passed: bool
+
+
+class PaperBlueprint(BaseModel):
+    paper_id: int
+    title: str
+    question_count: int
+    total_score: float
+    columns: list[BlueprintColumn] = []
+    rows: list[BlueprintRow] = []
+    items: list[BlueprintItem] = []
+    checks: list[BlueprintCheck] = []
+    warnings: list[str] = []

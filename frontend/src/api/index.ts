@@ -13,6 +13,7 @@ import type {
   KPNode,
   PageResult,
   PaperDetail,
+  PaperBlueprint,
   PaperGroup,
   PaperSummary,
   QuestionBrief,
@@ -137,6 +138,9 @@ export const api = {
   listPapers: () => http.get<PaperSummary[]>('/papers/custom').then((r) => r.data),
 
   getPaper: (id: number) => http.get<PaperDetail>(`/papers/custom/${id}`).then((r) => r.data),
+
+  getPaperBlueprint: (id: number) =>
+    http.get<PaperBlueprint>(`/papers/custom/${id}/blueprint`).then((r) => r.data),
 
   savePaper: (payload: {
     title: string
