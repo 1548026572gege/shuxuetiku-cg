@@ -28,7 +28,7 @@ sys.path.insert(0, str(BACKEND_DIR / "scripts"))
 
 NOTE = "（配图见原卷）"
 EXT_CANDIDATES = (".png", ".jpg", ".jpeg", ".svg")
-LETTERS = "ABCD"
+LETTERS = "ABCDE"
 LABEL_HEIGHT = 32
 
 
@@ -55,15 +55,17 @@ def image_size(path: Path) -> tuple[int, int]:
 
 
 def option_figure_svg(files: list[Path]) -> str:
-    """把四个选项图拼成 2×2 网格，并在左上角标注 A/B/C/D。"""
+    """把选项图拼成两列网格，并在左上角标注 A/B/C/D/E（早年卷有五个选项）。"""
+    files = files[:5]
     cell_w, cell_h = 480, 330
-    width, height = cell_w * 2, cell_h * 2
+    rows = max(1, (len(files) + 1) // 2)
+    width, height = cell_w * 2, cell_h * rows
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}">',
         f'<rect width="{width}" height="{height}" fill="#fff"/>',
     ]
-    for index, file in enumerate(files[:4]):
+    for index, file in enumerate(files):
         col, row = index % 2, index // 2
         source_w, source_h = image_size(file)
         max_w, max_h = cell_w - 48, cell_h - LABEL_HEIGHT - 24
@@ -128,13 +130,30 @@ def main() -> int:
     unresolved: list[tuple[str, str]] = []
 
     with SessionLocal() as db:
-        questions = [
-            question
-            for question in db.execute(select(Question).where(Question.stem.like(f"%{NOTE}%"))).scalars()
-            if not db.execute(
-                select(QuestionFigure.id).where(QuestionFigure.question_id == question.id)
-            ).first()
-        ]
+        # 现有配图数量（按题目），用于识别完全缺图与多图部分缺图
+        counts: dict[int, int] = {}
+        for row in db.execute(select(QuestionFigure.question_id)).all():
+            counts[row[0]] = counts.get(row[0], 0) + 1
+
+        questions = []
+        for question in db.execute(select(Question)).scalars():
+            record = records.get(question.code)
+            have = counts.get(question.id, 0)
+            if record is None:
+                if have == 0 and NOTE in (question.stem or ""):
+                    unresolved.append((question.code, "源仓库无此题目"))
+                continue
+            has_note = NOTE in (question.stem or "")
+            regular = record.get("figure_paths") or []
+            option_count = len(record.get("option_figure_paths") or [])
+            # 选项图题：题干里没有缺图提示，靠「选项文本为空 + 上游有选项图」识别
+            blank_options = not question.options or all(
+                not (str(option.get("text") or "").strip()) for option in question.options
+            )
+            if regular and have < len(regular):
+                questions.append(question)          # 题干图全部或部分缺失
+            elif not regular and option_count >= 2 and (has_note or blank_options):
+                questions.append(question)          # 选项图题尚未生成拼图
 
         for question in questions:
             record = records.get(question.code)
@@ -142,9 +161,11 @@ def main() -> int:
                 unresolved.append((question.code, "源仓库无此题目"))
                 continue
 
-            existing = {figure.url for figure in db.execute(
+            rows = db.execute(
                 select(QuestionFigure).where(QuestionFigure.question_id == question.id)
-            ).scalars()}
+            ).scalars().all()
+            existing = {figure.url for figure in rows}
+            taken_orders = {figure.sort_order for figure in rows}
             added_urls: list[str] = []
 
             regular = [resolve_upstream(repo, p) for p in record.get("figure_paths") or []]
@@ -158,7 +179,8 @@ def main() -> int:
                     suffix = "" if single else f"-{index}"
                     target = figures_dir / str(question.year) / f"{question.code}{suffix}{source.suffix.lower()}"
                     url = f"/static/figures/{question.year}/{target.name}"
-                    if url in existing:
+                    # 该序号已有配图（可能是已渲染的 SVG）就不重复补同位置的 PNG
+                    if index in taken_orders or url in existing:
                         continue
                     if args.apply:
                         target.parent.mkdir(parents=True, exist_ok=True)
@@ -172,7 +194,6 @@ def main() -> int:
                             )
                         )
                     added_urls.append(url)
-                counters["plain"] += 1
             elif len(option_files) >= 2:
                 target = figures_dir / str(question.year) / f"{question.code}-options.svg"
                 url = f"/static/figures/{question.year}/{target.name}"
@@ -191,15 +212,16 @@ def main() -> int:
                             )
                         )
                     added_urls.append(url)
-                counters["options"] += 1
             else:
                 unresolved.append((question.code, "上游无对应位图"))
                 continue
 
-            counters["added"] += len(added_urls)
-            if added_urls and NOTE in question.stem:
-                question.stem = strip_note(question.stem)
-                counters["cleaned"] += 1
+            if added_urls:
+                counters["plain" if regular else "options"] += 1
+                counters["added"] += len(added_urls)
+                if NOTE in question.stem:
+                    question.stem = strip_note(question.stem)
+                    counters["cleaned"] += 1
 
         if args.apply:
             db.commit()

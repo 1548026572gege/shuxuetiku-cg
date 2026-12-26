@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>历年数学高考真题答题卡生成器 · A3 两页（打印 / PDF / PNG）</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --ink: #1f2329;
+    --muted: #646a73;
+    --line: #e5e6eb;
+    --accent: #1d4ed8;
+    --accent-soft: #eff4ff;
+    --warn: #b45309;
+    --warn-soft: #fff7ed;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 14px;
+    box-shadow: 0 1px 6px rgba(0,0,0,.04);
+  }
+  .brand { font-weight: 700; font-size: 16px; margin-right: 4px; white-space: nowrap; }
+  .brand small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field label { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  select, input[type="number"] {
+    border: 1px solid #d0d3d9;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font: inherit;
+    background: #fff;
+    color: var(--ink);
+    outline: none;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+  button {
+    border: 1px solid #d0d3d9;
+    background: #fff;
+    color: var(--ink);
+    border-radius: 6px;
+    padding: 7px 14px;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: #f7f8fa; }
+  button:disabled { opacity: .6; cursor: progress; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #1740b5; }
+  button.ghost { padding: 3px 9px; font-size: 12px; border-radius: 4px; }
+  .spacer { flex: 1; }
+  .wrap { max-width: 1320px; margin: 22px auto 48px; padding: 0 24px; }
+  .meta-bar {
+    background: var(--accent-soft);
+    border: 1px solid #d6e4ff;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    font-size: 13px;
+    color: #1e3a8a;
+  }
+  .meta-bar b { font-weight: 600; }
+  .alert {
+    background: var(--warn-soft);
+    border: 1px solid #fed7aa;
+    color: var(--warn);
+    border-radius: 8px;
+    padding: 9px 14px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    display: none;
+  }
+  .alert.show { display: block; }
+  details.custom {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 18px;
+  }
+  details.custom summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+  .custom-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 18px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .custom-grid .field input { width: 68px; }
+  .custom-grid .tip { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+  .pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  @media (max-width: 900px) { .pages { grid-template-columns: 1fr; } }
+  .sheet {
+    background: #fff;
+    border: 1px solid #d8dbe0;
+    box-shadow: 0 4px 20px rgba(0,0,0,.08);
+    padding: 10px;
+  }
+  .sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .sheet canvas { display: block; width: 100%; height: auto; background: #fff; }
+  .footer-note { margin-top: 20px; color: var(--muted); font-size: 12px; line-height: 1.8; }
+  .toast {
+    position: fixed;
+    bottom: 26px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1f2329;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s;
+    max-width: 86vw;
+  }
+  .toast.show { opacity: 1; }
+
+  /* A3 竖版打印：去掉界面元素，每页一张 */
+  @media print {
+    @page { size: A3 portrait; margin: 0; }
+    html, body { background: #fff; }
+    .toolbar, .meta-bar, .alert, details.custom, .footer-note, .toast, .sheet-head { display: none !important; }
+    .wrap { margin: 0; padding: 0; max-width: none; }
+    .pages { display: block; }
+    .sheet {
+      border: 0; box-shadow: none; padding: 0;
+      break-after: page; page-break-after: always;
+    }
+    .sheet:last-child { break-after: auto; page-break-after: auto; }
+    .sheet canvas { width: 297mm; height: 420mm; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="brand">数学高考答题卡 <small>A3 两页 · 离线生成</small></div>
+  <div class="field">
+    <label for="year">年份</label>
+    <select id="year"></select>
+  </div>
+  <div class="field">
+    <label for="paper">卷种</label>
+    <select id="paper"></select>
+  </div>
+  <div class="field">
+    <label for="lineStyle">解答区</label>
+    <select id="lineStyle">
+      <option value="rule">浅横线</option>
+      <option value="blank">纯空白</option>
+      <option value="grid">方格稿纸</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="ppm">清晰度</label>
+    <select id="ppm">
+      <option value="6">150 dpi（轻）</option>
+      <option value="8">200 dpi（推荐）</option>
+      <option value="12">300 dpi（印刷）</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="pdfMode">PDF 编码</label>
+    <select id="pdfMode">
+      <option value="lossless">无损（线条更清晰）</option>
+      <option value="jpeg">JPEG（体积更小）</option>
+    </select>
+  </div>
+  <div class="spacer"></div>
+  <button id="resetBtn" title="恢复该卷种的标准结构">恢复标准结构</button>
+  <button id="printBtn" title="按 A3 实际尺寸打印">打印</button>
+  <button class="primary" id="downloadBtn">下载 PDF（两页 A3）</button>
+</div>
+
+<div class="wrap">
+  <div class="meta-bar" id="metaBar"></div>
+  <div class="alert" id="alertBar"></div>
+
+  <details class="custom">
+    <summary>自定义题量 / 调整卷面结构（用于早年卷或模拟卷）</summary>
+    <div class="custom-grid">
+      <div class="field"><label>单选题数</label><input type="number" id="cSingle" min="0" max="30"></div>
+      <div class="field"><label>多选题数</label><input type="number" id="cMulti" min="0" max="20"></div>
+      <div class="field"><label>填空题数</label><input type="number" id="cBlank" min="0" max="30"></div>
+      <div class="field"><label>解答题数</label><input type="number" id="cSolve" min="0" max="12"></div>
+      <div class="field"><label>填涂位数</label><input type="number" id="cTicket" min="6" max="16"></div>
+      <button id="applyBtn">应用并重绘</button>
+      <div class="tip">结构与清晰度会自动保存在本机浏览器，下次打开沿用上次设置。</div>
+    </div>
+  </details>
+
+  <div class="pages">
+    <div class="sheet">
+      <div class="sheet-head">
+        <span>第 1 页 · 正面</span>
+        <span>A3 297 × 420 mm <button class="ghost" data-png="0">PNG</button></span>
+      </div>
+      <canvas id="page1"></canvas>
+    </div>
+    <div class="sheet">
+      <div class="sheet-head">
+        <span>第 2 页 · 背面</span>
+        <span>A3 297 × 420 mm <button class="ghost" data-png="1">PNG</button></span>
+      </div>
+      <canvas id="page2"></canvas>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    说明：本工具按各年份、卷种的公开题型结构生成<strong>空白标准答题卡</strong>（A3 竖版，正反两页），用于真题限时训练与规范作答，不含试题内容，非各省考试院官方答题卡。<br>
+    结构上参照 1952–2026 年高考真题卷种演变及湖北、天津等省考试院公布的 A3 答题卡要素（考生信息区、条形码区、注意事项、2B 填涂区、分题号书写区、图像定位点）。打印请选「A3 / 实际大小 100%」；用「打印」按钮会自动套用 A3 版式并隐藏界面元素，用「下载 PDF」得到两页可直接送印的文件（无损编码更适合线条稿）。
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   1. 历年卷种与卷面结构数据
+   结构字段：single/multi/blank 题数与分值，solve 为各解答题分值，
+   order: 题型呈现顺序，elective: 选做题说明（老高考）
+   ============================================================ */
+
+const STRUCT = {
+  new19: {
+    name: "新高考 19 题（8+3+3+5）",
+    single: 8, singleScore: 5,
+    multi: 3, multiScore: 6,
+    blank: 3, blankScore: 5,
+    solve: [13, 15, 15, 17, 17],
+    order: ["single", "multi", "blank", "solve"],
+    elective: null,
+    title: "新高考卷"
+  },
+  new22: {
+    name: "新高考 22 题（8+4+4+6）",
+    single: 8, singleScore: 5,
+    multi: 4, multiScore: 5,
+    blank: 4, blankScore: 5,
+    solve: [10, 12, 12, 12, 12, 12],
+    order: ["single", "multi", "blank", "solve"],
+    elective: null,
+    title: "新高考卷"
+  },
+  old22: {
+    name: "传统全国卷 22 题（12+4+5+选做）",
+    single: 12, singleScore: 5,
+    multi: 0, multiScore: 0,
+    blank: 4, blankScore: 5,
+    solve: [12, 12, 12, 12, 12],
+    order: ["single", "blank", "solve", "elective"],
+    elective: { numbers: [22, 23, 24], score: 10, text: "请考生在第 22、23、24 三题中任选一题作答，如果多做，则按所做的第一题计分" },
+    title: "全国卷"
+  },
+  old22_2: {
+    name: "传统全国卷 22 题（12+4+5+二选一）",
+    single: 12, singleScore: 5,
+    multi: 0, multiScore: 0,
+    blank: 4, blankScore: 5,
+    solve: [12, 12, 12, 12, 12],
+    order: ["single", "blank", "solve", "elective"],
+    elective: { numbers: [22, 23], score: 10, text: "请考生在第 22、23 两题中任选一题作答，如果多做，则按所做的第一题计分" },
+    title: "全国卷"
+  },
+  beijingNew: {
+    name: "北京卷 21 题（10+5+6）",
+    single: 10, singleScore: 4,
+    multi: 0, multiScore: 0,
+    blank: 5, blankScore: 5,
+    solve: [13, 14, 14, 14, 15, 15],
+    order: ["single", "blank", "solve"],
+    elective: null,
+    title: "北京卷"
+  },
+  beijingOld: {
+    name: "北京卷 20 题（8+6+6）",
+    single: 8, singleScore: 5,
+    multi: 0, multiScore: 0,
+    blank: 6, blankScore: 5,
+    solve: [13, 13, 13, 13, 14, 14],
+    order: ["single", "blank", "solve"],
+    elective: null,
+    title: "北京卷"
+  },
+  tianjinNew: {
+    name: "天津卷 20 题（9+6+5）",
+    single: 9, singleScore: 5,
+    multi: 0, multiScore: 0,
+    blank: 6, blankScore: 5,
+    solve: [14, 14, 15, 16, 16],
+    order: ["single", "blank", "solve"],
+    elective: null,
+    title: "天津卷"
+  },
+  tianjinOld: {
+    name: "天津卷 20 题（8+6+6）",
+    single: 8, singleScore: 5,
+    multi: 0, multiScore: 0,
+    blank: 6, blankScore: 5,
+    solve: [13, 13, 13, 13, 14, 14],
+    order: ["single", "blank", "solve"],
+    elective: null,
+    title: "天津卷"
+  },
+  shanghai: {
+    name: "上海卷 21 题（12填空+4单选+5解答）",
+    single: 4, singleScore: 4.5,
+    singleScoreText: "第 13、14 题每题 4 分，第 15、16 题每题 5 分",
+    multi: 0, multiScore: 0,
+    blank: 12, blankScore: 4.5,
+    blankScoreText: "第 1—6 题每题 4 分，第 7—12 题每题 5 分，共 54 分",
+    solve: [14, 14, 14, 18, 18],
+    order: ["blank", "single", "solve"],
+    elective: null,
+    startNo: { blank: 1, single: 13, solve: 17 },
+    title: "上海卷"
+  },
+  early: {
+    name: "早年全国卷（通用结构，可自定义）",
+    single: 12, singleScore: 5,
+    multi: 0, multiScore: 0,
+    blank: 4, blankScore: 5,
+    solve: [12, 12, 12, 12, 12, 10],
+    order: ["single", "blank", "solve"],
+    elective: null,
+    title: "全国卷"
+  }
+};
+
+/* 按年份返回当年实际存在的卷种（依据 deekur/gaokaomath 分年试卷清单整理） */
+function papersForYear(y) {
+  const list = [];
+  const add = (key, label, struct) => {
+    // 结构缺失时回落到通用结构，避免整页崩溃
+    if (!STRUCT[struct]) struct = "early";
+    list.push({ key, label, struct });
+  };
+  if (y >= 2025) {
+    add("全国1", "全国Ⅰ卷", "new19");
+    add("全国2", "全国Ⅱ卷", "new19");
+    add("北京", "北京卷", "beijingNew");
+    add("天津", "天津卷", "tianjinNew");
+    add("上海", "上海卷", "shanghai");
+  } else if (y === 2024) {
+    add("新高考1", "新高考Ⅰ卷", "new19");
+    add("新高考2", "新高考Ⅱ卷", "new19");
+    add("全国", "全国卷（文/理）", "old22_2");
+    add("北京", "北京卷", "beijingNew");
+    add("天津", "天津卷", "tianjinNew");
+    add("上海", "上海卷", "shanghai");
+  } else if (y >= 2021 && y <= 2023) {
+    add("新高考1", "新高考Ⅰ卷", "new22");
+    add("新高考2", "新高考Ⅱ卷", "new22");
+    add("全国甲", "全国甲卷（文/理）", "old22_2");
+    add("全国乙", "全国乙卷（文/理）", "old22_2");
+    add("北京", "北京卷", "beijingNew");
+    add("天津", "天津卷", "tianjinNew");
+    add("上海", "上海卷", "shanghai");
+    add("浙江", "浙江卷", "old22_2");
+  } else if (y === 2020) {
+    add("新高考1", "新高考Ⅰ卷", "new22");
+    add("新高考2", "新高考Ⅱ卷", "new22");
+    add("全国1", "全国Ⅰ卷（文/理）", "old22");
+    add("全国2", "全国Ⅱ卷（文/理）", "old22");
+    add("全国3", "全国Ⅲ卷（文/理）", "old22");
+    add("北京", "北京卷", "beijingNew");
+    add("天津", "天津卷", "tianjinNew");
+    add("上海", "上海卷", "shanghai");
+    add("江苏", "江苏卷", "old22_2");
+    add("浙江", "浙江卷", "old22_2");
+  } else if (y >= 2016 && y <= 2019) {
+    add("全国1", "全国Ⅰ卷（文/理）", "old22");
+    add("全国2", "全国Ⅱ卷（文/理）", "old22");
+    add("全国3", "全国Ⅲ卷（文/理）", "old22");
+    add("北京", "北京卷", "beijingOld");
+    add("天津", "天津卷", "tianjinOld");
+    add("上海", "上海卷", "shanghai");
+    add("江苏", "江苏卷", "old22_2");
+    add("浙江", "浙江卷", "old22_2");
+  } else if (y >= 2007 && y <= 2015) {
+    add("全国课标", "新课标 / 大纲全国卷（文/理）", "old22");
+    add("北京", "北京卷", "beijingOld");
+    add("天津", "天津卷", "tianjinOld");
+    add("上海", "上海卷", "shanghai");
+    add("江苏", "江苏卷", "old22_2");
+    add("浙江", "浙江卷", "old22_2");
+    add("山东", "山东卷（文/理）", "old22_2");
+    add("安徽", "安徽卷（文/理）", "old22_2");
+    add("湖北", "湖北卷（文/理）", "old22_2");
+    add("广东", "广东卷（文/理）", "old22_2");
+    add("四川", "四川卷（文/理）", "old22_2");
+    add("辽宁", "辽宁卷（文/理）", "old22_2");
+  } else if (y >= 1952) {
+    add("全国", "全国卷 / 当年地方卷", "early");
+  }
+  return list;
+}
+
+/* ============================================================
+   2. A3 精确毫米排版常量与状态
+   ============================================================ */
+
+const PAGE_W_MM = 297;
+const PAGE_H_MM = 420;
+const PDF_W = 841.89;               // A3 pt
+const PDF_H = 1190.55;
+const MARGIN = 14;                  // 主内容左右边距
+const CONTENT_W = PAGE_W_MM - MARGIN * 2;
+const BOTTOM_Y = 386;               // 正文可用下边界（页脚之上）
+
+const FONT_SONG = '"Songti SC", "SimSun", "STSong", "Noto Serif CJK SC", serif';
+const FONT_HEI  = '"PingFang SC", "Heiti SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+
+const STORE_KEY = "gk-answer-sheet-v3";
+const SUPPORTS_FLATE = typeof CompressionStream !== "undefined";
+
+let PPM = 8;                        // px / mm，随清晰度变化
+
+function mm(v) { return v * PPM; }
+function cloneStruct(s) { return JSON.parse(JSON.stringify(s)); }
+function structOf(key) { return cloneStruct(STRUCT[key] || STRUCT.early); }
+
+let state = {
+  year: 2026,
+  paperKey: "全国1",
+  paperLabel: "全国Ⅰ卷",
+  struct: structOf("new19"),
+  ticketDigits: 14,
+  lineStyle: "rule",
+  ppm: 8,
+  pdfMode: "lossless"
+};
+
+function loadSaved() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (!raw || typeof raw !== "object") return;
+    if (Number.isInteger(raw.year) && raw.year >= 1952 && raw.year <= 2026) state.year = raw.year;
+    if (typeof raw.paperKey === "string") state.paperKey = raw.paperKey;
+    if (typeof raw.paperLabel === "string") state.paperLabel = raw.paperLabel;
+    if (raw.struct && Array.isArray(raw.struct.order) && Array.isArray(raw.struct.solve)) {
+      state.struct = cloneStruct(raw.struct);
+    }
+    if (["rule", "blank", "grid"].includes(raw.lineStyle)) state.lineStyle = raw.lineStyle;
+    if ([6, 8, 12].includes(raw.ppm)) state.ppm = raw.ppm;
+    if (["lossless", "jpeg"].includes(raw.pdfMode)) state.pdfMode = raw.pdfMode;
+    if (Number.isInteger(raw.ticketDigits) && raw.ticketDigits >= 6 && raw.ticketDigits <= 16) {
+      state.ticketDigits = raw.ticketDigits;
+    }
+  } catch (err) { /* 配置损坏时忽略，走默认值 */ }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      year: state.year, paperKey: state.paperKey, paperLabel: state.paperLabel,
+      struct: state.struct, ticketDigits: state.ticketDigits,
+      lineStyle: state.lineStyle, ppm: state.ppm, pdfMode: state.pdfMode
+    }));
+  } catch (err) { /* 隐私模式下写入失败不影响使用 */ }
+}
+
+/* ============================================================
+   3. 绘制基础工具
+   ============================================================ */
+
+function setFont(ctx, sizeMm, bold, song) {
+  ctx.font = (bold ? "700 " : "400 ") + mm(sizeMm) + "px " + (song ? FONT_SONG : FONT_HEI);
+}
+function drawText(ctx, str, xMm, yMm, sizeMm, opts) {
+  opts = opts || {};
+  ctx.save();
+  setFont(ctx, sizeMm, opts.bold, opts.song);
+  ctx.fillStyle = opts.color || "#000";
+  ctx.textAlign = opts.align || "left";
+  ctx.textBaseline = opts.baseline || "alphabetic";
+  ctx.fillText(str, mm(xMm), mm(yMm));
+  ctx.restore();
+}
+/* 按可用宽度自动缩字号，避免长句压到边框外 */
+function drawTextFit(ctx, str, xMm, yMm, sizeMm, maxWMm, opts) {
+  opts = opts || {};
+  let size = sizeMm;
+  ctx.save();
+  while (size > 1.8) {
+    setFont(ctx, size, opts.bold, opts.song);
+    if (ctx.measureText(str).width / PPM <= maxWMm) break;
+    size -= 0.1;
+  }
+  ctx.restore();
+  drawText(ctx, str, xMm, yMm, size, opts);
+}
+function drawRect(ctx, x, y, w, h, stroke, fill, lwMm, dash) {
+  ctx.save();
+  ctx.beginPath();
+  if (dash) ctx.setLineDash(dash.map(mm));
+  if (fill) { ctx.fillStyle = fill; ctx.fillRect(mm(x), mm(y), mm(w), mm(h)); }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = mm(lwMm || 0.3);
+    ctx.strokeRect(mm(x), mm(y), mm(w), mm(h));
+  }
+  ctx.restore();
+}
+function drawLine(ctx, x1, y1, x2, y2, color, lwMm, dash) {
+  ctx.save();
+  ctx.beginPath();
+  if (dash) ctx.setLineDash(dash.map(mm));
+  ctx.strokeStyle = color || "#000";
+  ctx.lineWidth = mm(lwMm || 0.3);
+  ctx.moveTo(mm(x1), mm(y1));
+  ctx.lineTo(mm(x2), mm(y2));
+  ctx.stroke();
+  ctx.restore();
+}
+function roundedBox(ctx, x, y, w, h, rMm, stroke, fill, lwMm) {
+  const r = mm(rMm), X = mm(x), Y = mm(y), W = mm(w), H = mm(h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(X + r, Y);
+  ctx.arcTo(X + W, Y, X + W, Y + H, r);
+  ctx.arcTo(X + W, Y + H, X, Y + H, r);
+  ctx.arcTo(X, Y + H, X, Y, r);
+  ctx.arcTo(X, Y, X + W, Y, r);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = mm(lwMm || 0.25); ctx.stroke(); }
+  ctx.restore();
+}
+
+/* 图像定位点：四角黑方块 + 侧边定位条（仿标准化答题卡） */
+function drawLocators(ctx) {
+  const s = 6;
+  const corners = [[7, 7], [PAGE_W_MM - 7 - s, 7], [7, PAGE_H_MM - 7 - s], [PAGE_W_MM - 7 - s, PAGE_H_MM - 7 - s]];
+  corners.forEach(c => drawRect(ctx, c[0], c[1], s, s, null, "#000"));
+  drawRect(ctx, PAGE_W_MM - 6.5, 118, 2.5, 26, null, "#000");
+  drawRect(ctx, PAGE_W_MM - 6.5, 276, 2.5, 26, null, "#000");
+  drawRect(ctx, 4, 160, 2, 18, null, "#000");
+  drawRect(ctx, 4, 300, 2, 18, null, "#000");
+}
+
+/* 页眉标题 */
+function drawHeader(ctx, isBack) {
+  drawLocators(ctx);
+  if (!isBack) {
+    drawTextFit(ctx, state.year + " 年普通高等学校招生全国统一考试 · 数学（" + state.paperLabel + "）答题卡",
+      PAGE_W_MM / 2, 24, 5.5, CONTENT_W, { bold: true, align: "center", song: true });
+    drawText(ctx, "（背面也有姓名、座位号填写栏，请务必填写）", PAGE_W_MM / 2, 31, 3.0, { align: "center", color: "#444" });
+  } else {
+    drawTextFit(ctx, state.year + " 年数学（" + state.paperLabel + "）答题卡 · 背面",
+      PAGE_W_MM / 2, 21, 4.6, CONTENT_W, { bold: true, align: "center", song: true });
+    drawRect(ctx, MARGIN, 25, CONTENT_W, 14, "#000", null, 0.4);
+    drawText(ctx, "姓名：", MARGIN + 4, 34.5, 3.6, { bold: true });
+    drawLine(ctx, MARGIN + 21, 36, MARGIN + 78, 36, "#333", 0.25);
+    drawText(ctx, "准考证号：", MARGIN + 88, 34.5, 3.6, { bold: true });
+    drawLine(ctx, MARGIN + 112, 36, MARGIN + 180, 36, "#333", 0.25);
+    drawText(ctx, "座位号：", MARGIN + 194, 34.5, 3.6, { bold: true });
+    drawLine(ctx, MARGIN + 216, 36, MARGIN + 255, 36, "#333", 0.25);
+    drawText(ctx, "请在各题规定区域内作答", MARGIN + CONTENT_W - 3, 34.5, 2.8, { align: "right", color: "#555" });
+  }
+}
+
+/* 正面：考生信息区 + 条形码 + 注意事项 */
+function drawInfoBlock(ctx) {
+  const y = 35, h = 42;
+  drawRect(ctx, MARGIN, y, CONTENT_W, h, "#000", null, 0.45);
+
+  const lx = MARGIN + 4;
+  drawText(ctx, "姓名", lx, y + 8, 3.4, { bold: true });
+  drawLine(ctx, lx + 14, y + 9.5, lx + 68, y + 9.5, "#222", 0.3);
+  drawText(ctx, "考场号", lx + 76, y + 8, 3.4, { bold: true });
+  drawLine(ctx, lx + 92, y + 9.5, lx + 124, y + 9.5, "#222", 0.3);
+  drawText(ctx, "座位号", lx + 130, y + 8, 3.4, { bold: true });
+  drawLine(ctx, lx + 146, y + 9.5, lx + 175, y + 9.5, "#222", 0.3);
+
+  // 准考证号方格
+  drawText(ctx, "准考证号", lx, y + 17.5, 3.4, { bold: true });
+  const digits = state.ticketDigits;
+  const cellW = Math.min(9.2, 148 / digits);
+  const startX = lx + 22;
+  for (let i = 0; i < digits; i++) {
+    drawRect(ctx, startX + i * cellW, y + 12, cellW, 10, "#333", null, 0.25);
+  }
+  drawText(ctx, "（请用 0.5 毫米黑色签字笔工整填写）", lx, y + 28.5, 2.7, { color: "#555" });
+  // 缺考标记：真实方框，避免字体缺字
+  drawText(ctx, "缺考标记", lx, y + 36, 3.0, { color: "#444" });
+  drawRect(ctx, lx + 17, y + 32.6, 4.6, 4.6, "#000", null, 0.3);
+  drawText(ctx, "（由监考员填涂）", lx + 23.5, y + 36, 2.7, { color: "#555" });
+
+  drawLine(ctx, MARGIN + 181, y, MARGIN + 181, y + h, "#000", 0.35);
+
+  // 右侧条形码区
+  const bx = MARGIN + 185, bw = CONTENT_W - 189;
+  drawText(ctx, "贴条形码区", bx + bw / 2, y + 7, 3.6, { bold: true, align: "center" });
+  drawRect(ctx, bx + 3, y + 9, bw - 6, 22, "#666", null, 0.3, [2, 1.5]);
+  drawText(ctx, "（正面朝上，切勿贴出虚线框外）", bx + bw / 2, y + 36, 2.6, { align: "center", color: "#555" });
+
+  // 注意事项
+  const ny = y + h + 3;
+  drawRect(ctx, MARGIN, ny, CONTENT_W, 22, "#000", null, 0.35);
+  drawText(ctx, "注 意 事 项", MARGIN + 3, ny + 5.5, 3.3, { bold: true });
+  const notes = [
+    "1．答题前，考生先将自己的姓名、准考证号、考场号、座位号填写清楚，并认真核对条形码上的信息，在指定位置贴好条形码。",
+    "2．选择题必须用 2B 铅笔填涂；非选择题必须用 0.5 毫米黑色字迹签字笔作答，字体工整、笔迹清楚；作图用 2B 铅笔加黑加粗。",
+    "3．请按题号顺序在各题目的答题区域内作答，超出黑色矩形边框限定区域的答案无效；保持卡面清洁，不要折叠、弄破，严禁在定位点周围涂写。"
+  ];
+  notes.forEach((line, i) => {
+    drawTextFit(ctx, line, MARGIN + 3, ny + 11 + i * 4.5, 2.7, CONTENT_W - 6);
+  });
+  return ny + 22;
+}
+
+/* 题号起始编号 */
+function startNo(type) {
+  const s = state.struct;
+  if (s.startNo && s.startNo[type]) return s.startNo[type];
+  let n = 1;
+  for (const t of s.order) {
+    if (t === type) return n;
+    if (t === "single") n += s.single;
+    else if (t === "multi") n += s.multi;
+    else if (t === "blank") n += s.blank;
+    else if (t === "solve") n += s.solve.length;
+    else if (t === "elective") n += s.elective ? s.elective.numbers.length : 0;
+  }
+  return n;
+}
+
+/* 选择题填涂区（单选 + 多选） */
+function drawChoiceSection(ctx, y, type, secNo) {
+  const s = state.struct;
+  const isMulti = type === "multi";
+  const count = isMulti ? s.multi : s.single;
+  if (count <= 0) return y;
+  const base = startNo(type);
+  const scoreDesc = isMulti && s.multiScoreText ? s.multiScoreText
+    : (s.singleScoreText && !isMulti ? s.singleScoreText
+      : "每小题 " + (isMulti ? s.multiScore : s.singleScore) + " 分");
+  const head = secNo + "、" + (isMulti ? "多项选择题" : "单项选择题") +
+    "（请用 2B 铅笔填涂，共 " + count + " 小题，" + scoreDesc + "）";
+  drawTextFit(ctx, head, MARGIN + 2, y + 5, 3.5, CONTENT_W - 86, { bold: true });
+  drawText(ctx, "正确填涂：", MARGIN + CONTENT_W - 76, y + 5, 2.9, { color: "#333" });
+  drawRect(ctx, MARGIN + CONTENT_W - 58, y + 1.6, 5.2, 4.2, "#000", "#000", 0.2);
+  drawText(ctx, "错误填涂：", MARGIN + CONTENT_W - 49, y + 5, 2.9, { color: "#333" });
+  drawText(ctx, "✗  √  —", MARGIN + CONTENT_W - 31, y + 5, 3.0, { color: "#333" });
+  if (isMulti) {
+    drawText(ctx, "全部选对得满分，部分选对得部分分，有选错得 0 分", MARGIN + 2, y + 9.5, 2.6, { color: "#444" });
+  }
+  y += isMulti ? 12 : 8;
+
+  const perRow = count >= 8 ? 4 : Math.max(1, Math.min(4, count));
+  const rowH = 15;
+  const colW = CONTENT_W / perRow;
+  const rows = Math.ceil(count / perRow);
+  drawRect(ctx, MARGIN, y, CONTENT_W, rows * rowH, "#000", null, 0.4);
+  for (let r = 0; r < rows; r++) {
+    if (r > 0) drawLine(ctx, MARGIN, y + r * rowH, MARGIN + CONTENT_W, y + r * rowH, "#000", 0.25);
+    for (let c = 0; c < perRow; c++) {
+      const idx = r * perRow + c;
+      if (c > 0) drawLine(ctx, MARGIN + c * colW, y + r * rowH, MARGIN + c * colW, y + (r + 1) * rowH, "#000", 0.25);
+      if (idx >= count) continue;
+      const cx = MARGIN + c * colW;
+      const cy = y + r * rowH;
+      drawText(ctx, String(base + idx), cx + 4, cy + 9.2, 3.8, { bold: true });
+      const opts = ["A", "B", "C", "D"];
+      const optGap = Math.min(12.5, (colW - 20) / 4);
+      for (let k = 0; k < 4; k++) {
+        const ox = cx + 15 + k * optGap;
+        drawText(ctx, opts[k], ox + 3.2, cy + 6.2, 3.0, { color: "#333" });
+        roundedBox(ctx, ox, cy + 7.6, 7.4, 4.8, 1.8, "#000", null, 0.3);
+      }
+    }
+  }
+  return y + rows * rowH + 5;
+}
+
+/* 填空题书写区 */
+function drawBlankSection(ctx, y, sectionNo) {
+  const s = state.struct;
+  const count = s.blank;
+  if (count <= 0) return y;
+  const base = startNo("blank");
+  let scoreText = s.blankScoreText;
+  if (!scoreText) {
+    scoreText = (typeof s.blankScore === "number" && s.blankScore % 1 !== 0)
+      ? "每小题 4 或 5 分" : "每小题 " + s.blankScore + " 分";
+  }
+  drawTextFit(ctx, sectionNo + "、填空题（共 " + count + " 小题，" + scoreText + "，请把答案直接写在横线上）",
+    MARGIN + 2, y + 5, 3.5, CONTENT_W - 4, { bold: true });
+  y += 8;
+
+  const perRow = count >= 9 ? 3 : Math.max(1, Math.min(3, count));
+  const rowH = 24;
+  const colW = CONTENT_W / perRow;
+  const rows = Math.ceil(count / perRow);
+  drawRect(ctx, MARGIN, y, CONTENT_W, rows * rowH, "#000", null, 0.4);
+  for (let r = 0; r < rows; r++) {
+    if (r > 0) drawLine(ctx, MARGIN, y + r * rowH, MARGIN + CONTENT_W, y + r * rowH, "#000", 0.3);
+    for (let c = 0; c < perRow; c++) {
+      const idx = r * perRow + c;
+      if (c > 0) drawLine(ctx, MARGIN + c * colW, y + r * rowH, MARGIN + c * colW, y + (r + 1) * rowH, "#000", 0.3);
+      if (idx >= count) continue;
+      const cx = MARGIN + c * colW;
+      const cy = y + r * rowH;
+      drawText(ctx, String(base + idx), cx + 4, cy + 6.5, 3.8, { bold: true });
+      // 双横线，便于书写分数/根式
+      drawLine(ctx, cx + 13, cy + 11, cx + colW - 6, cy + 11, "#444", 0.25);
+      drawLine(ctx, cx + 13, cy + 19, cx + colW - 6, cy + 19, "#888", 0.18, [1.5, 1.5]);
+    }
+  }
+  return y + rows * rowH + 5;
+}
+
+/* 选做题填涂区（老高考） */
+function drawElectiveMark(ctx, y) {
+  const el = state.struct.elective;
+  if (!el) return y;
+  drawRect(ctx, MARGIN, y, CONTENT_W, 14, "#000", null, 0.35);
+  drawTextFit(ctx, el.text, MARGIN + 3, y + 5.5, 2.9, CONTENT_W - 6, { bold: true });
+  let x = MARGIN + 3;
+  el.numbers.forEach(n => {
+    drawText(ctx, "第 " + n + " 题", x, y + 11.5, 3.3);
+    roundedBox(ctx, x + 15, y + 7.5, 6.5, 4.5, 1.5, "#000", null, 0.3);
+    x += 34;
+  });
+  drawTextFit(ctx, "（满分 " + el.score + " 分，请把所选试题的作答写在背面相应题号区域）",
+    MARGIN + CONTENT_W - 3, y + 11.5, 2.7, 150, { align: "right", color: "#444" });
+  return y + 14 + 5;
+}
+
+/* 解答题作答框 */
+function drawSolveBox(ctx, x, y, w, h, no, score) {
+  drawRect(ctx, x, y, w, h, "#000", null, 0.55);
+  drawRect(ctx, x, y, 12, 9, "#000", null, 0.4);
+  drawText(ctx, String(no), x + 6, y + 6.4, 3.8, { bold: true, align: "center" });
+  if (score) drawText(ctx, "（" + score + " 分）", x + 14, y + 6.4, 3.0, { color: "#444" });
+
+  const innerTop = y + 10;
+  const innerBottom = y + h - 2;
+  if (innerBottom - innerTop < 6) return;
+  if (state.lineStyle === "rule") {
+    for (let ly = innerTop + 6; ly < innerBottom; ly += 8.5) {
+      drawLine(ctx, x + 3, ly, x + w - 3, ly, "#cfd4da", 0.15);
+    }
+  } else if (state.lineStyle === "grid") {
+    for (let ly = innerTop; ly < innerBottom; ly += 8.5) {
+      drawLine(ctx, x + 3, ly, x + w - 3, ly, "#d8dde3", 0.15);
+    }
+    for (let lx = x + 12; lx < x + w - 3; lx += 8.5) {
+      drawLine(ctx, lx, innerTop, lx, innerBottom, "#e4e8ec", 0.12);
+    }
+  }
+}
+
+function drawFooter(ctx, pageNo) {
+  drawText(ctx, "请在各题目的答题区域内作答，超出黑色矩形边框限定区域的答案无效",
+    PAGE_W_MM / 2, 394, 2.7, { align: "center", color: "#555" });
+  drawText(ctx, "姓名：__________    座位号：__________", MARGIN + 2, 402, 2.9, { color: "#444" });
+  drawText(ctx, "第 " + pageNo + " 页  共 2 页", PAGE_W_MM - MARGIN - 2, 402, 3.1, { align: "right", bold: true });
+}
+
+/* ============================================================
+   4. 两页版面：自动分配解答题，保证不越过页脚
+   ============================================================ */
+
+function renderBothPages(c1, c2) {
+  const s = state.struct;
+  const ctx1 = c1.getContext("2d");
+  const ctx2 = c2.getContext("2d");
+  [c1, c2].forEach(c => { c.width = mm(PAGE_W_MM); c.height = mm(PAGE_H_MM); });
+  ctx1.fillStyle = "#fff"; ctx1.fillRect(0, 0, c1.width, c1.height);
+  ctx2.fillStyle = "#fff"; ctx2.fillRect(0, 0, c2.width, c2.height);
+
+  drawHeader(ctx1, false);
+  drawHeader(ctx2, true);
+
+  let y = drawInfoBlock(ctx1);
+  const cn = ["一", "二", "三", "四", "五", "六"];
+  let seq = 0;
+  let solveTitleNo = "四";
+  const solveBase = startNo("solve");
+  const solveCount = s.solve.length;
+
+  // 题型顺序渲染；空题型不占用「一、二、三」序号
+  for (const t of s.order) {
+    if (t === "single" && s.single > 0) y = drawChoiceSection(ctx1, y, "single", cn[seq++]);
+    else if (t === "multi" && s.multi > 0) y = drawChoiceSection(ctx1, y, "multi", cn[seq++]);
+    else if (t === "blank" && s.blank > 0) y = drawBlankSection(ctx1, y, cn[seq++]);
+    else if (t === "elective" && s.elective) y = drawElectiveMark(ctx1, y);
+    else if (t === "solve" && solveCount > 0) solveTitleNo = cn[Math.min(seq++, cn.length - 1)];
+  }
+
+  // 第 1 页可容纳的解答题数量：每题至少 52 mm，且不越过页脚
+  const avail1 = BOTTOM_Y - y;
+  const TITLE_H = 10;
+  const MIN_BOX = 52;
+  let firstPageSolve = 0;
+  if (solveCount > 0 && avail1 - TITLE_H >= MIN_BOX) {
+    firstPageSolve = Math.min(solveCount, Math.floor((avail1 - TITLE_H) / MIN_BOX));
+    if (firstPageSolve > 0 && (avail1 - TITLE_H) / firstPageSolve < MIN_BOX) firstPageSolve -= 1;
+    firstPageSolve = Math.max(0, firstPageSolve);
+  }
+
+  if (firstPageSolve > 0) {
+    drawText(ctx1, solveTitleNo + "、解答题（解答应写出文字说明、证明过程或演算步骤）",
+      MARGIN + 2, y + 4.5, 3.5, { bold: true });
+    const boxY = y + TITLE_H;
+    const boxH = (BOTTOM_Y - boxY) / firstPageSolve;
+    for (let i = 0; i < firstPageSolve; i++) {
+      drawSolveBox(ctx1, MARGIN, boxY + i * boxH, CONTENT_W, boxH - 1.5, solveBase + i, s.solve[i]);
+    }
+  } else if (solveCount > 0) {
+    drawText(ctx1, "解答题请在第 2 页相应题号区域内作答", PAGE_W_MM / 2, 390, 3.4, { align: "center", color: "#666" });
+  }
+  drawFooter(ctx1, 1);
+
+  // 第 2 页：选做题区固定在底部，其余高度按分值分配给解答题
+  const elH = s.elective ? 60 : 0;
+  const ey = BOTTOM_Y - elH;
+  const rest = s.solve.slice(firstPageSolve);
+  const y2 = 53;
+
+  if (rest.length > 0) {
+    drawText(ctx2, solveTitleNo + "、解答题（续）", MARGIN + 2, 48, 3.5, { bold: true });
+    const avail2 = ey - y2 - 4;
+    const totalScore = rest.reduce((a, b) => a + (b || 10), 0) || rest.length;
+    const gap = 2;
+    const usable = Math.max(0, avail2 - gap * (rest.length - 1));
+    let cy = y2;
+    rest.forEach((sc, i) => {
+      const h = usable * ((sc || 10) / totalScore);
+      if (h > 14) drawSolveBox(ctx2, MARGIN, cy, CONTENT_W, h, solveBase + firstPageSolve + i, sc);
+      cy += h + gap;
+    });
+  } else {
+    if (solveCount === 0) {
+      drawText(ctx2, "附加作答区（本卷无解答题）", MARGIN + 2, 47.5, 3.3, { bold: true, color: "#666" });
+    } else {
+      drawText(ctx2, "（本卷解答题已全部排在第 1 页，本页可作附加作答区）",
+        PAGE_W_MM / 2, 47.5, 3.3, { align: "center", color: "#666" });
+    }
+    drawRect(ctx2, MARGIN, 55, CONTENT_W, Math.max(10, ey - 58), "#000", null, 0.5);
+    if (state.lineStyle === "rule") {
+      for (let ly = 67; ly < ey - 4; ly += 8.5) drawLine(ctx2, MARGIN + 4, ly, MARGIN + CONTENT_W - 4, ly, "#d5dae0", 0.15);
+    }
+  }
+
+  if (s.elective) {
+    const el = s.elective;
+    drawText(ctx2, "选做题作答区（在正面填涂所选题号）", MARGIN + 2, ey + 4.5, 3.2, { bold: true });
+    const w = (CONTENT_W - 4 * (el.numbers.length - 1)) / el.numbers.length;
+    el.numbers.forEach((n, i) => {
+      const bx = MARGIN + i * (w + 4);
+      drawRect(ctx2, bx, ey + 7, w, elH - 9, "#000", null, 0.5);
+      drawRect(ctx2, bx, ey + 7, 12, 9, "#000", null, 0.4);
+      drawText(ctx2, String(n), bx + 6, ey + 13.4, 3.8, { bold: true, align: "center" });
+      for (let ly = ey + 20; ly < ey + elH - 4; ly += 8.5) {
+        drawLine(ctx2, bx + 3, ly, bx + w - 3, ly, "#d5dae0", 0.15);
+      }
+    });
+  }
+  drawFooter(ctx2, 2);
+}
+
+/* ============================================================
+   5. 零依赖 PDF 生成（两页 A3）
+   优先 FlateDecode 无损编码（线条锐利），不支持时退回 JPEG
+   ============================================================ */
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+function canvasRgbBytes(canvas) {
+  const { width: W, height: H } = canvas;
+  const data = canvas.getContext("2d").getImageData(0, 0, W, H).data;
+  const rgb = new Uint8Array(W * H * 3);
+  for (let i = 0, j = 0; i < data.length; i += 4, j += 3) {
+    rgb[j] = data[i];
+    rgb[j + 1] = data[i + 1];
+    rgb[j + 2] = data[i + 2];
+  }
+  return rgb;
+}
+
+async function deflateBytes(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/* PDF 文本串：中文用 UTF-16BE 十六进制串，避免编码问题 */
+function pdfText(str) {
+  let hex = "FEFF";
+  for (const ch of str) {
+    const code = ch.codePointAt(0);
+    if (code > 0xFFFF) {
+      const v = code - 0x10000;
+      hex += (0xD800 + (v >> 10)).toString(16).toUpperCase().padStart(4, "0");
+      hex += (0xDC00 + (v & 0x3FF)).toString(16).toUpperCase().padStart(4, "0");
+    } else {
+      hex += code.toString(16).toUpperCase().padStart(4, "0");
+    }
+  }
+  return "<" + hex + ">";
+}
+
+function pdfDate(d) {
+  const p = n => String(n).padStart(2, "0");
+  return "D:" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
+    p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + "+08'00'";
+}
+
+async function buildPdf(canvases, options) {
+  const lossless = Boolean(options && options.lossless) && SUPPORTS_FLATE;
+  const enc = new TextEncoder();
+  const chunks = [];
+  const objOffsets = [];
+  let offset = 0;
+
+  function push(data) {
+    const b = typeof data === "string" ? enc.encode(data) : data;
+    chunks.push(b);
+    offset += b.length;
+  }
+  function startObj(num) { objOffsets[num] = offset; push(num + " 0 obj\n"); }
+  function endObj() { push("endobj\n"); }
+
+  const n = canvases.length;
+  const pageIds = [];
+  for (let i = 0; i < n; i++) pageIds.push(3 + 3 * i);
+  const infoId = 3 + 3 * n;
+
+  push("%PDF-1.4\n");
+  push(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+
+  startObj(1);
+  push("<< /Type /Catalog /Pages 2 0 R >>\n");
+  endObj();
+  startObj(2);
+  push("<< /Type /Pages /Kids [" + pageIds.map(id => id + " 0 R").join(" ") + "] /Count " + n + " >>\n");
+  endObj();
+
+  for (let i = 0; i < n; i++) {
+    const canvas = canvases[i];
+    const pageId = pageIds[i], contentId = pageId + 1, imageId = pageId + 2;
+    const W = canvas.width, H = canvas.height;
+    const drawCmd = "q\n" + PDF_W + " 0 0 " + PDF_H + " 0 0 cm\n/Im0 Do\nQ\n";
+
+    let imageData;
+    let imageHead;
+    if (lossless) {
+      const raw = canvasRgbBytes(canvas);
+      imageData = await deflateBytes(raw);
+      imageHead = "<< /Type /XObject /Subtype /Image /Width " + W + " /Height " + H +
+        " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length " + imageData.length + " >>\nstream\n";
+    } else {
+      imageData = base64ToBytes(canvas.toDataURL("image/jpeg", 0.95).split(",")[1]);
+      imageHead = "<< /Type /XObject /Subtype /Image /Width " + W + " /Height " + H +
+        " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + imageData.length + " >>\nstream\n";
+    }
+
+    startObj(pageId);
+    push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + PDF_W + " " + PDF_H + "] " +
+      "/Resources << /XObject << /Im0 " + imageId + " 0 R >> >> /Contents " + contentId + " 0 R >>\n");
+    endObj();
+
+    startObj(contentId);
+    push("<< /Length " + enc.encode(drawCmd).length + " >>\nstream\n" + drawCmd + "endstream\n");
+    endObj();
+
+    startObj(imageId);
+    push(imageHead);
+    push(imageData);
+    push("\nendstream\n");
+    endObj();
+  }
+
+  const title = state.year + "年数学（" + state.paperLabel + "）答题卡 · A3 两页";
+  startObj(infoId);
+  push("<< /Title " + pdfText(title) + " /Producer " + pdfText("数学题库答题卡生成器") +
+    " /Creator " + pdfText("gaokao-answer-sheet.html") +
+    " /CreationDate (" + pdfDate(new Date()) + ") >>\n");
+  endObj();
+
+  const total = 3 * n + 3;
+  const xrefOffset = offset;
+  push("xref\n0 " + (total + 1) + "\n");
+  push("0000000000 65535 f \n");
+  for (let id = 1; id <= total; id++) {
+    push(String(objOffsets[id] || 0).padStart(10, "0") + " 00000 n \n");
+  }
+  push("trailer\n<< /Size " + (total + 1) + " /Root 1 0 R /Info " + infoId + " 0 R >>\nstartxref\n" +
+    xrefOffset + "\n%%EOF\n");
+
+  return new Blob(chunks, { type: "application/pdf" });
+}
+
+/* ============================================================
+   6. 界面联动
+   ============================================================ */
+
+const $ = id => document.getElementById(id);
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 2800);
+}
+
+function totalScoreOf(s) {
+  const singles = s.single * s.singleScore;
+  const multis = s.multi * s.multiScore;
+  const blanks = s.blank * (typeof s.blankScore === "number" ? s.blankScore : 5);
+  const solves = s.solve.reduce((a, b) => a + (b || 0), 0);
+  const elective = s.elective ? s.elective.score : 0;
+  return singles + multis + blanks + solves + elective;
+}
+
+function fmtScore(v) {
+  return Math.abs(v - Math.round(v)) < 0.01 ? String(Math.round(v)) : v.toFixed(1);
+}
+
+/* 生成「1–8 单选 / 9–11 多选 …」题号区间说明 */
+function rangesText() {
+  const s = state.struct;
+  const parts = [];
+  // 按卷面实际题型顺序输出，避免与页面排版不一致
+  for (const t of s.order) {
+    if (t === "single" && s.single > 0) parts.push("单选 " + range(startNo("single"), s.single));
+    else if (t === "multi" && s.multi > 0) parts.push("多选 " + range(startNo("multi"), s.multi));
+    else if (t === "blank" && s.blank > 0) parts.push("填空 " + range(startNo("blank"), s.blank));
+    else if (t === "solve" && s.solve.length > 0) parts.push("解答 " + range(startNo("solve"), s.solve.length));
+    else if (t === "elective" && s.elective) {
+      const from = startNo("solve") + s.solve.length;
+      parts.push("选做 " + range(from, s.elective.numbers.length));
+    }
+  }
+  return parts.join(" / ");
+}
+
+function range(from, count) {
+  return count === 1 ? String(from) : from + "–" + (from + count - 1);
+}
+
+/* 题量是否与标准结构一致，不一致时给出提示 */
+function structureWarning() {
+  const std = STRUCT[state.paperKeyStruct || ""];
+  if (!std) return "";
+  const same = std.single === state.struct.single && std.multi === state.struct.multi &&
+    std.blank === state.struct.blank && std.solve.length === state.struct.solve.length;
+  return same ? "" : "当前题量已自定义，与「" + std.name + "」标准结构不同，确认无误后再打印。";
+}
+
+function refresh() {
+  $("year").value = String(state.year);
+  const list = papersForYear(state.year);
+  const paperSel = $("paper");
+  paperSel.innerHTML = "";
+  list.forEach(p => {
+    const opt = document.createElement("option");
+    opt.value = p.key;
+    opt.textContent = p.label + " · " + STRUCT[p.struct].name;
+    paperSel.appendChild(opt);
+  });
+  if (!list.some(p => p.key === state.paperKey)) {
+    const first = list[0];
+    state.paperKey = first.key;
+    state.paperLabel = first.label;
+    state.struct = structOf(first.struct);
+  } else {
+    const hit = list.find(p => p.key === state.paperKey);
+    state.paperLabel = hit.label;
+  }
+  paperSel.value = state.paperKey;
+  syncCustomInputs();
+  drawAll();
+}
+
+function syncCustomInputs() {
+  const s = state.struct;
+  $("cSingle").value = s.single;
+  $("cMulti").value = s.multi;
+  $("cBlank").value = s.blank;
+  $("cSolve").value = s.solve.length;
+  $("cTicket").value = state.ticketDigits;
+}
+
+function drawAll() {
+  const s = state.struct;
+  PPM = state.ppm;
+  $("lineStyle").value = state.lineStyle;
+  $("ppm").value = String(state.ppm);
+  $("pdfMode").value = state.pdfMode;
+
+  $("metaBar").innerHTML =
+    "<span><b>当前卷面：</b>" + state.year + " 年 · " + state.paperLabel + "</span>" +
+    "<span><b>结构：</b>单选 " + s.single + " + 多选 " + s.multi + " + 填空 " + s.blank +
+    " + 解答 " + s.solve.length + (s.elective ? " + 选做" : "") + "</span>" +
+    "<span><b>题号：</b>" + rangesText() + "</span>" +
+    "<span><b>合计：</b>约 " + fmtScore(totalScoreOf(s)) + " 分</span>" +
+    "<span><b>输出：</b>A3 竖版 297×420 mm × 2 页 · " + state.ppm * 25.4 + " dpi</span>";
+
+  const warn = structureWarning();
+  const bar = $("alertBar");
+  bar.textContent = warn;
+  bar.classList.toggle("show", Boolean(warn));
+
+  renderBothPages($("page1"), $("page2"));
+  saveState();
+}
+
+/* 记录当前卷种的标准结构键，用于自定义提示 */
+Object.defineProperty(state, "paperKeyStruct", {
+  get() {
+    const hit = papersForYear(state.year).find(p => p.key === state.paperKey);
+    return hit ? hit.struct : "";
+  }
+});
+
+$("year").addEventListener("change", e => {
+  state.year = Number(e.target.value);
+  const list = papersForYear(state.year);
+  const sameLabel = list.find(p => p.label === state.paperLabel);
+  const target = sameLabel || list[0];
+  state.paperKey = target.key;
+  state.paperLabel = target.label;
+  state.struct = structOf(target.struct);
+  refresh();
+});
+
+$("paper").addEventListener("change", e => {
+  const p = papersForYear(state.year).find(x => x.key === e.target.value);
+  if (!p) return;
+  state.paperKey = p.key;
+  state.paperLabel = p.label;
+  state.struct = structOf(p.struct);
+  syncCustomInputs();
+  drawAll();
+});
+
+$("lineStyle").addEventListener("change", e => {
+  state.lineStyle = e.target.value;
+  drawAll();
+});
+
+$("ppm").addEventListener("change", e => {
+  state.ppm = Number(e.target.value);
+  drawAll();
+  if (state.ppm >= 12) toast("已切换到 300 dpi，画布更大，生成 PDF 会稍慢");
+});
+
+$("pdfMode").addEventListener("change", e => {
+  state.pdfMode = e.target.value;
+  saveState();
+});
+
+$("applyBtn").addEventListener("click", () => {
+  const si = Math.max(0, Math.min(30, Number($("cSingle").value) || 0));
+  const mu = Math.max(0, Math.min(20, Number($("cMulti").value) || 0));
+  const bl = Math.max(0, Math.min(30, Number($("cBlank").value) || 0));
+  const sv = Math.max(0, Math.min(12, Number($("cSolve").value) || 0));
+  state.ticketDigits = Math.max(6, Math.min(16, Number($("cTicket").value) || 14));
+  const s = state.struct;
+  s.single = si;
+  s.multi = mu;
+  s.blank = bl;
+  if (s.solve.length !== sv) {
+    const avg = s.solve.length ? Math.round(s.solve.reduce((a, b) => a + b, 0) / s.solve.length) : 12;
+    s.solve = Array.from({ length: sv }, () => avg);
+  }
+  if (mu > 0 && !s.order.includes("multi")) {
+    const at = s.order.indexOf("single");
+    s.order.splice(at >= 0 ? at + 1 : 0, 0, "multi");
+  }
+  drawAll();
+  toast("已按自定义题量重绘");
+});
+
+$("resetBtn").addEventListener("click", () => {
+  const p = papersForYear(state.year).find(x => x.key === state.paperKey);
+  state.struct = structOf(p ? p.struct : "early");
+  state.ticketDigits = 14;
+  syncCustomInputs();
+  drawAll();
+  toast("已恢复该卷种标准结构");
+});
+
+$("printBtn").addEventListener("click", () => {
+  if (state.ppm < 8) {
+    toast("建议先把清晰度切到 200 或 300 dpi，打印线条更实");
+  }
+  setTimeout(() => window.print(), 320);
+});
+
+function safeName() {
+  return (state.year + "年数学答题卡_" + state.paperLabel).replace(/[\\/:*?"<>|（）()／]/g, "");
+}
+
+$("downloadBtn").addEventListener("click", () => {
+  const btn = $("downloadBtn");
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "正在生成 PDF…";
+  setTimeout(async () => {
+    try {
+      const blob = await buildPdf([$("page1"), $("page2")], { lossless: state.pdfMode === "lossless" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = safeName() + "_A3两页.pdf";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 6000);
+      const kb = Math.round(blob.size / 1024);
+      toast("已下载 PDF（" + kb + " KB，两页 A3）");
+    } catch (err) {
+      toast("生成失败：" + err.message);
+    }
+    btn.disabled = false;
+    btn.textContent = label;
+  }, 30);
+});
+
+document.querySelectorAll("[data-png]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const index = Number(btn.dataset.png);
+    const canvas = index === 0 ? $("page1") : $("page2");
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = safeName() + "_第" + (index + 1) + "页.png";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast("已导出第 " + (index + 1) + " 页 PNG");
+  });
+});
+
+/* ============================================================
+   7. 初始化
+   ============================================================ */
+
+const yearSel = $("year");
+for (let y = 2026; y >= 1952; y--) {
+  const o = document.createElement("option");
+  o.value = y;
+  o.textContent = y + " 年";
+  yearSel.appendChild(o);
+}
+
+loadSaved();
+refresh();
+</script>
+</body>
+</html>
