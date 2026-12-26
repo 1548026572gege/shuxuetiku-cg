@@ -1,5 +1,6 @@
 import { http } from './client'
 import type {
+  AdaptiveResult,
   AiGradeResult,
   AiProvider,
   AiSetting,
@@ -43,6 +44,7 @@ import type {
   QuestionFilters,
   QuestionVersionItem,
   RealPaperDetail,
+  RecommendResult,
   StatsOverview,
   StudyPlan,
   TopicSummary,
@@ -183,6 +185,17 @@ export const api = {
     http.get<WeakPointList>('/stats/weak-points', { params: { limit } }).then((r) => r.data),
 
   getLiteracyStats: () => http.get<LiteracyList>('/stats/literacy').then((r) => r.data),
+
+  // 智能推荐：今日推荐按薄弱考点与目标难度出题，自适应按上一题对错调整难度
+  getDailyRecommend: (limit = 10) =>
+    http.get<RecommendResult>('/recommend/daily', { params: { limit } }).then((r) => r.data),
+
+  getAdaptiveNext: (params: {
+    kp_id?: number | null
+    difficulty?: number
+    exclude_ids?: number[]
+    last_correct?: boolean | null
+  }) => http.post<AdaptiveResult>('/recommend/adaptive', params).then((r) => r.data),
 
   listPlans: () => http.get<StudyPlan[]>('/study-plans').then((r) => r.data),
 

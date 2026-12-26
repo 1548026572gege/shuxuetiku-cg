@@ -87,6 +87,7 @@ onMounted(load)
         <p class="page-subtitle">按目标分数与复习阶段安排任务，用数据跟踪考点掌握度</p>
       </div>
       <div class="row gap-8">
+        <RouterLink class="btn" to="/recommend">今日推荐</RouterLink>
         <RouterLink class="btn" to="/plan/weak-points">薄弱点清单</RouterLink>
         <RouterLink class="btn" to="/plan/report">学习报告 / 导出 PDF</RouterLink>
         <button class="btn btn-primary" :disabled="creating" @click="createPlan">新建学习计划</button>

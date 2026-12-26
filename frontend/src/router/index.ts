@@ -23,6 +23,12 @@ const router = createRouter({
       meta: { title: '题目详情' },
     },
     {
+      path: '/recommend',
+      name: 'recommend',
+      component: () => import('../views/RecommendView.vue'),
+      meta: { title: '智能推荐', requiresAuth: true },
+    },
+    {
       path: '/knowledge',
       name: 'knowledge',
       component: () => import('../views/KnowledgeView.vue'),

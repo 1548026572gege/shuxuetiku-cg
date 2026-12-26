@@ -242,6 +242,41 @@ export interface LiteracyList {
   items: LiteracyItem[]
 }
 
+// 智能推荐：每条推荐含题目、理由与所属 level3 考点名
+export interface RecommendItem {
+  question: QuestionBrief
+  reason: string
+  kp_name: string | null
+}
+
+export interface RecommendWeakKp {
+  id: number
+  name: string
+  // 正确率按 0—1 返回，无作答时为空
+  rate: number | null
+}
+
+export interface RecommendBasis {
+  // 最近 30 条作答的正确率（0—1），无作答时为空
+  accuracy: number | null
+  target_difficulty: number
+  answered_recent: number
+  weak_kps: RecommendWeakKp[]
+}
+
+export interface RecommendResult {
+  items: RecommendItem[]
+  basis: RecommendBasis
+}
+
+// 自适应下一题：无题时 question 为 null，原因见 message
+export interface AdaptiveResult {
+  question: QuestionBrief | null
+  difficulty: number
+  reason: string
+  message: string | null
+}
+
 export interface StudyPlan {
   id: number
   title: string
