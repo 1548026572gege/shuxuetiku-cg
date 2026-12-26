@@ -86,7 +86,10 @@ onMounted(load)
         <h1 class="page-title">学习计划与报告</h1>
         <p class="page-subtitle">按目标分数与复习阶段安排任务，用数据跟踪考点掌握度</p>
       </div>
-      <button class="btn btn-primary" :disabled="creating" @click="createPlan">新建学习计划</button>
+      <div class="row gap-8">
+        <RouterLink class="btn" to="/plan/report">学习报告 / 导出 PDF</RouterLink>
+        <button class="btn btn-primary" :disabled="creating" @click="createPlan">新建学习计划</button>
+      </div>
     </div>
 
     <p v-if="error" class="empty">加载失败：{{ error }}</p>

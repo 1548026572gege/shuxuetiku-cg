@@ -8,6 +8,7 @@ from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, UserAnswer, WrongQuestion
 from app.models.question import Question
 from app.schemas.learning import AnswerOut, MasteryItem, StatsOverview
+from app.services.knowledge import find_node_path
 
 router = APIRouter()
 
@@ -48,16 +49,19 @@ def stats_overview(
         .order_by(func.count(WrongQuestion.id).desc())
     ).all()
 
-    mastery = [
-        MasteryItem(
-            kp_id=row.id,
-            kp_name=row.name,
-            total=row.total,
-            mastered=int(row.mastered or 0),
-            rate=round(float(row.mastered or 0) / row.total * 100, 1) if row.total else 0.0,
+    mastery = []
+    for row in rows:
+        path = find_node_path(db, row.id)
+        mastery.append(
+            MasteryItem(
+                kp_id=row.id,
+                kp_name=row.name,
+                module_name=path[0].name if path else None,
+                total=row.total,
+                mastered=int(row.mastered or 0),
+                rate=round(float(row.mastered or 0) / row.total * 100, 1) if row.total else 0.0,
+            )
         )
-        for row in rows
-    ]
 
     recent = db.execute(
         select(UserAnswer)
