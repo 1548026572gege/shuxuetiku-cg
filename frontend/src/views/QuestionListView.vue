@@ -187,7 +187,7 @@ onMounted(async () => {
 
     <div class="search-bar card">
       <form class="search-form" @submit.prevent="applyFilters">
-        <input v-model="form.keyword" class="input search-input" placeholder="搜索题干、考点、方法或题号，如：集合、裂项、2022-新高考Ⅰ卷-01" />
+        <input v-model="form.keyword" class="input search-input" placeholder="搜索题干、考点、方法或题号，如：集合、裂项、2022-新高考Ⅰ卷-01；支持 \frac、sin 等公式符号" />
         <select v-model="form.sort" class="select sort-select" @change="applyFilters">
           <option value="latest">按年份最新</option>
           <option value="year_asc">按年份最早</option>
