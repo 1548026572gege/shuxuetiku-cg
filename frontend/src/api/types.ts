@@ -594,6 +594,10 @@ export interface PendingGradeItem {
   user_answer: string | null
   student_name: string
   created_at: string
+  // 作答来源：整卷（限时模拟交卷）/ 练习（单题作答）
+  source: string
+  // 整卷作答的试卷名（年份-卷别），练习作答为 null
+  paper_title: string | null
   ai_suggestion: string | null
   ai_score: number | null
   // 批改时对照用：参考答案、解析与题目配图
@@ -610,6 +614,8 @@ export interface GradeResult {
   comment: string | null
   grader_name: string
   reviewed_at: string
+  // 整卷作答时重算后的整卷得分，练习作答为 null
+  paper_score: number | null
 }
 
 // 已批改记录（批改历史表格）
@@ -627,6 +633,9 @@ export interface GradeHistoryItem {
   reviewed_at: string
   // 该次作答的图片，无图时为空数组
   image_urls: string[]
+  // 作答来源：整卷 / 练习，整卷时附试卷名
+  source: string
+  paper_title: string | null
 }
 
 export interface GradeSummary {
@@ -635,6 +644,9 @@ export interface GradeSummary {
   reviewed_today: number
   // 平均得分率按 0—1 返回，无数据时为 null
   average_score_rate: number | null
+  // 待批改的整卷解答题数与单题练习解答题数
+  exam_pending: number
+  practice_pending: number
 }
 
 // 当前学生在某题上最近一条教师批改
@@ -675,9 +687,14 @@ export interface AssignmentItem {
   id: number
   class_id: number
   class_name: string
-  paper_id: number
+  // 自建试卷作业的试卷 id；真题卷作业为 null
+  paper_id: number | null
   paper_title: string
   title: string
+  // custom 自建试卷 / real 真题卷
+  kind: string
+  real_year: number | null
+  real_paper: string | null
   question_count: number
   total_score: number
   due_at: string | null
@@ -687,6 +704,8 @@ export interface AssignmentItem {
   // done（已完成）/ pending（未完成）
   my_status: string
   my_submitted_at: string | null
+  // 该卷在本班成员中待批改的解答题条数（自建试卷为 0）
+  pending_grading: number
 }
 
 export interface AssignmentSubmissionItem {

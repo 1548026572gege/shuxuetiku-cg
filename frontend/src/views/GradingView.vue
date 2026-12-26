@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
 import type { GradeHistoryItem, GradeSummary, PageResult, PendingGradeItem } from '../api/types'
 import MathText from '../components/MathText.vue'
@@ -14,6 +15,9 @@ const TYPE_OPTIONS = [
   { value: 6, label: '应用（6）' },
 ]
 
+const route = useRoute()
+const router = useRouter()
+
 const tab = ref<TabKey>('pending')
 const notice = ref('')
 const noticeError = ref(false)
@@ -25,6 +29,8 @@ const summary = ref<GradeSummary | null>(null)
 const typeFilter = ref(0)
 const keywordInput = ref('')
 const keyword = ref('')
+// 按试卷筛选（从班级作业「去批改」带过来，形如 2023-天津卷），清除后看全部作答
+const paperFilter = ref(String(route.query.paper ?? '').trim())
 
 // 待批改队列
 const data = ref<PageResult<PendingGradeItem>>({ items: [], total: 0, page: 1, page_size: 20 })
@@ -62,6 +68,7 @@ function queryParams(target: number) {
     page_size: 20,
     question_type: typeFilter.value || undefined,
     keyword: keyword.value || undefined,
+    paper: paperFilter.value || undefined,
   }
 }
 
@@ -113,10 +120,24 @@ async function applyFilter() {
 }
 
 function resetFilter() {
-  if (!keywordInput.value && !typeFilter.value) return
+  if (!keywordInput.value && !typeFilter.value && !paperFilter.value) return
   keywordInput.value = ''
   typeFilter.value = 0
+  paperFilter.value = ''
   void applyFilter()
+  if (route.query.paper) {
+    // 同步去掉地址栏里的试卷参数，刷新后不再带上筛选
+    void router.replace({ query: { ...route.query, paper: undefined } })
+  }
+}
+
+// 清除试卷筛选：回到全部作答
+function clearPaperFilter() {
+  paperFilter.value = ''
+  void applyFilter()
+  if (route.query.paper) {
+    void router.replace({ query: { ...route.query, paper: undefined } })
+  }
 }
 
 async function switchTab(next: TabKey) {
@@ -160,7 +181,12 @@ async function submit(item: PendingGradeItem) {
     data.value.items = data.value.items.filter((record) => record.answer_id !== item.answer_id)
     data.value.total -= 1
     delete drafts[item.answer_id]
-    showNotice(`已批改：${item.question_code} 得 ${result.score} 分`)
+    // 整卷作答会回写整卷成绩，提示里带上重算后的分数
+    const paperTip =
+      result.paper_score === null || result.paper_score === undefined
+        ? ''
+        : `，该卷当前 ${result.paper_score} 分`
+    showNotice(`已批改：${item.question_code} 得 ${result.score} 分${paperTip}`)
     await Promise.all([loadSummary(), loadHistory(1)])
   } catch (err) {
     showNotice((err as Error).message, true)
@@ -214,6 +240,10 @@ onMounted(async () => {
         <strong class="stat-value">{{ summary ? summary.reviewed_today : '—' }}</strong>
       </article>
       <article class="stat-card card">
+        <span class="stat-label">整卷待批改</span>
+        <strong class="stat-value">{{ summary ? summary.exam_pending : '—' }}</strong>
+      </article>
+      <article class="stat-card card">
         <span class="stat-label">平均得分率</span>
         <strong class="stat-value">{{ rateText(summary?.average_score_rate) }}</strong>
       </article>
@@ -264,6 +294,11 @@ onMounted(async () => {
       <span v-if="keyword" class="muted small">当前关键字：{{ keyword }}</span>
     </div>
 
+    <p v-if="paperFilter" class="paper-filter">
+      当前筛选：试卷 {{ paperFilter }}
+      <button class="link-btn" type="button" @click="clearPaperFilter">清除</button>
+    </p>
+
     <template v-if="tab === 'pending'">
       <p v-if="error" class="empty">加载失败：{{ error }}</p>
       <p v-else-if="loading" class="loading">正在加载待批改作答…</p>
@@ -274,6 +309,7 @@ onMounted(async () => {
             <div class="row wrap gap-8">
               <span class="chip chip-accent">{{ item.type_label }}</span>
               <span class="chip">{{ item.question_code }}</span>
+              <span class="chip">{{ item.source }}{{ item.paper_title ? ` · ${item.paper_title}` : '' }}</span>
               <span class="chip">满分 {{ item.max_score }} 分</span>
               <span class="spacer" />
               <span class="muted small">{{ item.student_name }}</span>
@@ -396,6 +432,7 @@ onMounted(async () => {
             <thead>
               <tr>
                 <th>题号</th>
+                <th>来源</th>
                 <th>学生</th>
                 <th>得分 / 满分</th>
                 <th>作答图片</th>
@@ -408,6 +445,10 @@ onMounted(async () => {
               <tr v-for="item in history.items" :key="item.answer_id">
                 <td class="code-cell">
                   <RouterLink :to="`/questions/${item.question_id}`">{{ item.question_code }}</RouterLink>
+                </td>
+                <td class="source-cell">
+                  {{ item.source }}
+                  <span v-if="item.paper_title" class="muted small">{{ item.paper_title }}</span>
                 </td>
                 <td>{{ item.student_name }}</td>
                 <td class="score-cell">
@@ -548,6 +589,38 @@ onMounted(async () => {
 
 .type-field {
   width: 150px;
+}
+
+/* 按试卷筛选的提示条：从班级作业「去批改」跳转过来时显示 */
+.paper-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -6px 0 14px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid #dce6f2;
+  background: #f4f8fd;
+  color: var(--c-primary);
+  font-size: 13px;
+}
+
+.link-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 13px;
+  color: var(--c-primary);
+  text-decoration: underline;
+}
+
+.source-cell {
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.source-cell .muted {
+  margin-left: 6px;
 }
 
 .keyword-field {

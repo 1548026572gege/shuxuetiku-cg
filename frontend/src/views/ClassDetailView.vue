@@ -24,6 +24,12 @@ const paperId = ref('')
 const title = ref('')
 const dueAt = ref('')
 const creating = ref(false)
+// 作业类型：自建试卷 / 真题卷（在线整卷作答），真题卷的年份与卷别从题库筛选项取值
+const assignKind = ref<'custom' | 'real'>('custom')
+const realYear = ref('')
+const realPaper = ref('')
+const yearOptions = ref<number[]>([])
+const paperOptions = ref<string[]>([])
 
 const isOwner = computed(() => detail.value?.role === 'owner')
 
@@ -45,6 +51,16 @@ async function load() {
         papers.value = await api.listPapers()
       } catch {
         papers.value = []
+      }
+    }
+    if (detail.value.role === 'owner' && !yearOptions.value.length) {
+      try {
+        const filters = await api.getFilters()
+        yearOptions.value = filters.years
+        paperOptions.value = filters.papers
+      } catch {
+        yearOptions.value = []
+        paperOptions.value = []
       }
     }
   } catch (err) {
@@ -73,21 +89,37 @@ async function toggleRoster(item: AssignmentItem) {
 
 async function createAssignment() {
   if (creating.value) return
-  if (!paperId.value) {
+  if (assignKind.value === 'custom' && !paperId.value) {
     showNotice('请先选择一份试卷', true)
+    return
+  }
+  if (assignKind.value === 'real' && (!realYear.value || !realPaper.value.trim())) {
+    showNotice('请填写真题卷的年份与卷名', true)
     return
   }
   creating.value = true
   try {
-    const created = await api.createAssignment(classId, {
-      paper_id: Number(paperId.value),
-      title: title.value.trim() || null,
-      due_at: dueAt.value ? dueAt.value : null,
-    })
+    const created = await api.createAssignment(
+      classId,
+      assignKind.value === 'custom'
+        ? {
+            paper_id: Number(paperId.value),
+            title: title.value.trim() || null,
+            due_at: dueAt.value ? dueAt.value : null,
+          }
+        : {
+            real_year: Number(realYear.value),
+            real_paper: realPaper.value.trim(),
+            title: title.value.trim() || null,
+            due_at: dueAt.value ? dueAt.value : null,
+          },
+    )
     showNotice(`已布置作业：${created.title}`)
     title.value = ''
     dueAt.value = ''
     paperId.value = ''
+    realYear.value = ''
+    realPaper.value = ''
     await load()
   } catch (err) {
     showNotice((err as Error).message, true)
@@ -98,6 +130,15 @@ async function createAssignment() {
 
 function roleLabel(role: string): string {
   return role === 'owner' ? '老师' : '学生'
+}
+
+// 真题卷作业：去批改台按试卷筛选，或在整卷预览页看原卷
+function gradingLink(item: AssignmentItem): string {
+  return `/grading?paper=${encodeURIComponent(`${item.real_year}-${item.real_paper ?? ''}`)}`
+}
+
+function previewLink(item: AssignmentItem): string {
+  return `/papers/real?year=${item.real_year}&paper=${encodeURIComponent(item.real_paper ?? '')}`
 }
 
 function formatTime(value: string): string {
@@ -133,7 +174,14 @@ onMounted(load)
       <section v-if="isOwner" class="card card-pad assign-form">
         <h2 class="form-title">布置作业</h2>
         <div class="form-row">
-          <div class="field paper-field">
+          <div class="field kind-field">
+            <label class="field-label">作业类型</label>
+            <select v-model="assignKind" class="select">
+              <option value="custom">自建试卷</option>
+              <option value="real">真题卷</option>
+            </select>
+          </div>
+          <div v-if="assignKind === 'custom'" class="field paper-field">
             <label class="field-label">选择试卷</label>
             <select v-model="paperId" class="select">
               <option value="">请选择我的试卷</option>
@@ -142,6 +190,34 @@ onMounted(load)
               </option>
             </select>
           </div>
+          <template v-else>
+            <div class="field year-field">
+              <label class="field-label">年份</label>
+              <input
+                v-model="realYear"
+                class="input"
+                type="number"
+                list="real-year-options"
+                placeholder="如 2023"
+              />
+              <datalist id="real-year-options">
+                <option v-for="year in yearOptions" :key="year" :value="year"></option>
+              </datalist>
+            </div>
+            <div class="field paper-field">
+              <label class="field-label">卷别</label>
+              <input
+                v-model="realPaper"
+                class="input"
+                type="text"
+                list="real-paper-options"
+                placeholder="如 天津卷"
+              />
+              <datalist id="real-paper-options">
+                <option v-for="paper in paperOptions" :key="paper" :value="paper"></option>
+              </datalist>
+            </div>
+          </template>
           <div class="field">
             <label class="field-label">作业标题</label>
             <input v-model="title" class="input" type="text" maxlength="128" placeholder="留空则沿用试卷标题" />
@@ -154,8 +230,11 @@ onMounted(load)
             {{ creating ? '布置中…' : '布置作业' }}
           </button>
         </div>
-        <p v-if="!papers.length" class="muted small">
+        <p v-if="assignKind === 'custom' && !papers.length" class="muted small">
           还没有自建试卷：先到「智能组卷」保存一份试卷，再回到这里布置作业
+        </p>
+        <p v-else-if="assignKind === 'real'" class="muted small">
+          真题卷作业：学生从「我的作业」进入在线整卷作答，解答题交卷后进入教师批改队列
         </p>
       </section>
 
@@ -169,16 +248,32 @@ onMounted(load)
           <article v-for="item in assignments" :key="item.id" class="assignment-card card">
             <div class="row wrap gap-8">
               <strong class="assignment-title">{{ item.title }}</strong>
+              <span class="chip">{{ item.kind === 'real' ? '真题卷' : '自建试卷' }}</span>
               <span class="chip chip-accent">已完成 {{ item.done_count }}/{{ item.member_count }}</span>
               <span class="chip">{{ item.question_count }} 题 · {{ item.total_score }} 分</span>
               <span class="chip">{{ item.due_at ? `截止 ${formatTime(item.due_at)}` : '不限截止' }}</span>
+              <span v-if="item.pending_grading > 0" class="chip chip-red">
+                待批改 {{ item.pending_grading }} 条
+              </span>
               <span class="spacer" />
+              <RouterLink
+                v-if="item.kind === 'real'"
+                class="btn btn-sm"
+                :to="previewLink(item)"
+                target="_blank"
+              >整卷预览</RouterLink>
               <a
+                v-else
                 class="btn btn-sm"
                 :href="`/papers/custom/${item.paper_id}/print`"
                 target="_blank"
                 rel="noopener"
               >查看试卷</a>
+              <RouterLink
+                v-if="item.pending_grading > 0"
+                class="btn btn-sm btn-primary"
+                :to="gradingLink(item)"
+              >去批改</RouterLink>
               <button class="btn btn-sm" type="button" @click="toggleRoster(item)">
                 {{ openIds.includes(item.id) ? '收起名单' : '展开名单' }}
               </button>
@@ -290,11 +385,19 @@ onMounted(load)
   min-width: 260px;
 }
 
+.kind-field {
+  width: 140px;
+}
+
+.year-field {
+  width: 130px;
+}
+
 .due-field {
   width: 200px;
 }
 
-.form-row .field:not(.paper-field):not(.due-field) {
+.form-row .field:not(.paper-field):not(.due-field):not(.kind-field):not(.year-field) {
   flex: 1;
   min-width: 200px;
 }

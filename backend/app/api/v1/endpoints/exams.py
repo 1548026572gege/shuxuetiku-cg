@@ -41,6 +41,18 @@ def submit_exam(
     wrong_collected = 0
     subjective_count = 0
 
+    # 先落成绩记录拿到 id：每道题的作答都要挂在这次整卷记录下，解答题据此进入批改队列
+    record = PaperRecord(
+        user_id=user_id,
+        year=payload.year,
+        paper=payload.paper,
+        score=0.0,
+        total_score=0.0,
+        duration=payload.duration,
+    )
+    db.add(record)
+    db.flush()
+
     for question in sorted(questions, key=lambda item: item.code):
         user_answer = answers.get(question.id)
         is_objective = question.question_type in (1, 2, 3)
@@ -48,7 +60,7 @@ def submit_exam(
         self_assessment = (
             False if is_objective and not (user_answer or "").strip() else None
         )
-        _, final, collected, _ = submit_answer(
+        answer_record, final, collected, _ = submit_answer(
             db, user_id, question, user_answer, self_assessment=self_assessment, mode="exam", duration=None
         )
         wrong_collected += int(collected)
@@ -59,6 +71,12 @@ def submit_exam(
         total += full_score
         correct_count += int(final is True)
         subjective_count += int(not is_objective)
+
+        # 客观题记对错与得分；解答题留空（is_correct/score 均为 NULL）等教师批改后再计分
+        answer_record.paper_record_id = record.id
+        answer_record.is_correct = final
+        answer_record.score = earned if is_objective else None
+
         results.append(
             ExamResultItem(
                 question_id=question.id,
@@ -72,15 +90,8 @@ def submit_exam(
             )
         )
 
-    record = PaperRecord(
-        user_id=user_id,
-        year=payload.year,
-        paper=payload.paper,
-        score=score,
-        total_score=total,
-        duration=payload.duration,
-    )
-    db.add(record)
+    record.score = score
+    record.total_score = total
     db.commit()
     db.refresh(record)
 

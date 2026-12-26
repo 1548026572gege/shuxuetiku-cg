@@ -273,6 +273,9 @@ export const api = {
     page_size?: number
     question_type?: number
     keyword?: string
+    // 按整卷筛选：paper 形如 2023-天津卷，paper_record_id 精确匹配某次成绩
+    paper?: string
+    paper_record_id?: number
   }) => http.get<PageResult<PendingGradeItem>>('/grading/pending', { params }).then((r) => r.data),
 
   gradeAnswer: (answerId: number, payload: { score: number; comment?: string | null }) =>
@@ -283,6 +286,8 @@ export const api = {
     page_size?: number
     question_type?: number
     keyword?: string
+    paper?: string
+    paper_record_id?: number
   }) => http.get<PageResult<GradeHistoryItem>>('/grading/history', { params }).then((r) => r.data),
 
   getGradingSummary: () => http.get<GradeSummary>('/grading/summary').then((r) => r.data),
@@ -305,9 +310,16 @@ export const api = {
   joinClass: (inviteCode: string) =>
     http.post<ClassSummary>('/classes/join', { invite_code: inviteCode }).then((r) => r.data),
 
+  // 布置作业：自建试卷（paper_id）与真题卷（real_year + real_paper）二选一
   createAssignment: (
     classId: number,
-    payload: { paper_id: number; title?: string | null; due_at?: string | null },
+    payload: {
+      paper_id?: number | null
+      real_year?: number | null
+      real_paper?: string | null
+      title?: string | null
+      due_at?: string | null
+    },
   ) => http.post<AssignmentItem>(`/classes/${classId}/assignments`, payload).then((r) => r.data),
 
   getAssignments: () => http.get<AssignmentItem[]>('/assignments').then((r) => r.data),

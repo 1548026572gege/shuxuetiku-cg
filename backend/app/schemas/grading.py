@@ -21,6 +21,10 @@ class PendingGradeItem(BaseModel):
     user_answer: str | None = None
     student_name: str
     created_at: datetime
+    # 作答来源：整卷（限时模拟交卷）/ 练习（题目页单题作答）
+    source: str = "练习"
+    # 整卷作答的试卷名（「年份-卷别」），练习作答为 None
+    paper_title: str | None = None
     # 学生上传的作答图片（看图给分），无图时为空数组
     image_urls: list[str] = []
     # 该题最新一条 AI 批改建议（content_audit 中 source="ai" 的 output），没有则为 None
@@ -47,6 +51,8 @@ class GradeResult(BaseModel):
     comment: str | None = None
     grader_name: str
     reviewed_at: datetime
+    # 该作答属于整卷时，重算后的整卷得分（客观题 + 已批改主观题）；练习作答为 None
+    paper_score: float | None = None
 
 
 class GradeHistoryItem(BaseModel):
@@ -65,6 +71,9 @@ class GradeHistoryItem(BaseModel):
     reviewed_at: datetime
     # 该次作答的图片，无图时为空数组
     image_urls: list[str] = []
+    # 作答来源：整卷 / 练习，整卷时附试卷名
+    source: str = "练习"
+    paper_title: str | None = None
 
 
 class GradeSummary(BaseModel):
@@ -75,6 +84,9 @@ class GradeSummary(BaseModel):
     reviewed_today: int
     # 已批改记录的平均得分率（0—1），无数据时为 None
     average_score_rate: float | None = None
+    # 待批改的整卷解答题数与单题练习解答题数
+    exam_pending: int = 0
+    practice_pending: int = 0
 
 
 class MyGradeItem(BaseModel):

@@ -41,9 +41,14 @@ class UserAnswer(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
     question_id: Mapped[int] = mapped_column(ForeignKey("question.id", ondelete="CASCADE"), index=True)
     answer: Mapped[str | None] = mapped_column(Text)
-    is_correct: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    # 解答题待人工批改时无对错可言，存 NULL
+    is_correct: Mapped[bool | None] = mapped_column(Boolean, default=False, index=True)
     duration: Mapped[int | None] = mapped_column(Integer)  # 用时（秒）
     mode: Mapped[str] = mapped_column(String(16), default="practice")  # practice/exam/review
+    # 整卷作答所属的成绩记录（练习作答为 NULL）
+    paper_record_id: Mapped[int | None] = mapped_column(
+        ForeignKey("paper_record.id", ondelete="CASCADE"), index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     # 教师人工批改（解答题）：得分、评语、批改人与批改时间
     score: Mapped[float | None] = mapped_column(Float)

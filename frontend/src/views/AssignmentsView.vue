@@ -45,7 +45,8 @@ function closeModal() {
   modalId.value = null
 }
 
-function openPaper(paperId: number) {
+function openPaper(paperId: number | null) {
+  if (paperId === null) return
   window.open(`/papers/custom/${paperId}/print`, '_blank', 'noopener')
 }
 
@@ -115,7 +116,13 @@ onMounted(load)
           <div class="row wrap gap-8 card-foot">
             <span class="muted small">班级完成进度 {{ item.done_count }}/{{ item.member_count }}</span>
             <span class="spacer" />
-            <button class="btn btn-sm" type="button" @click="openPaper(item.paper_id)">查看试卷</button>
+            <!-- 真题卷作业直接进在线整卷作答；自建试卷作业仍看打印版试卷 -->
+            <RouterLink
+              v-if="item.kind === 'real'"
+              class="btn btn-sm"
+              :to="`/exams/run?year=${item.real_year}&paper=${encodeURIComponent(item.real_paper ?? '')}`"
+            >去作答</RouterLink>
+            <button v-else class="btn btn-sm" type="button" @click="openPaper(item.paper_id)">查看试卷</button>
             <button class="btn btn-sm btn-primary" type="button" @click="openModal(item)">
               {{ item.my_status === 'done' ? '更新完成信息' : '标记完成' }}
             </button>

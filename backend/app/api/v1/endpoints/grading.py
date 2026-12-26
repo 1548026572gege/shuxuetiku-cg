@@ -8,14 +8,14 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
 from app.api.deps import require_user_id
 from app.core.constants import QUESTION_TYPES, label
 from app.db.base import get_db
 from app.models.content import ContentAudit
-from app.models.learning import User, UserAnswer
+from app.models.learning import PaperRecord, User, UserAnswer
 from app.models.question import Question, QuestionFigure
 from app.schemas.common import Page
 from app.schemas.grading import (
@@ -32,6 +32,8 @@ router = APIRouter()
 
 # 需要人工批改的主观题型：解答题 / 证明题 / 应用题
 SOLVE_TYPES = (4, 5, 6)
+# 整卷里的客观题型：选择 / 多选 / 填空（由系统自动判分）
+OBJECTIVE_TYPES = (1, 2, 3)
 # 题目未标注分值时按 10 分计
 DEFAULT_MAX_SCORE = 10.0
 # 得分率低于该阈值视为未掌握，自动收录错题（与自动判分口径一致）
@@ -101,22 +103,49 @@ def _apply_filters(stmt, question_type: int | None, keyword: str | None):
     return stmt
 
 
+def _paper_title(paper_record: PaperRecord | None) -> str | None:
+    """整卷作答显示「年份-卷别」，练习作答不显示。"""
+    if paper_record is None:
+        return None
+    if paper_record.year is not None and paper_record.paper:
+        return f"{paper_record.year}-{paper_record.paper}"
+    return paper_record.paper
+
+
+def _apply_paper_filter(stmt, paper: str | None, paper_record_id: int | None):
+    """按整卷筛选：paper 支持「2023-天津卷」或仅卷别名，paper_record_id 精确匹配。"""
+    if paper:
+        value = paper.strip()
+        conditions = [PaperRecord.paper == value]
+        head, _, tail = value.partition("-")
+        if tail and head.isdigit():
+            conditions.append(and_(PaperRecord.year == int(head), PaperRecord.paper == tail))
+        stmt = stmt.where(or_(*conditions))
+    if paper_record_id is not None:
+        stmt = stmt.where(UserAnswer.paper_record_id == paper_record_id)
+    return stmt
+
+
 @router.get("/grading/pending", response_model=Page[PendingGradeItem], summary="待人工批改的解答题作答")
 def list_pending_grades(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     question_type: int | None = Query(None, description="题型筛选：4 解答 / 5 证明 / 6 应用"),
     keyword: str | None = Query(None, description="模糊匹配题号或题干"),
+    paper: str | None = Query(None, description="按整卷筛选，形如 2023-天津卷"),
+    paper_record_id: int | None = Query(None, description="按整卷成绩记录筛选"),
     db: Session = Depends(get_db),
     user_id: int = Depends(require_user_id),
 ) -> Page[PendingGradeItem]:
     stmt = (
-        select(UserAnswer, User)
+        select(UserAnswer, User, PaperRecord)
         .join(Question, UserAnswer.question_id == Question.id)
         .join(User, UserAnswer.user_id == User.id)
+        .outerjoin(PaperRecord, UserAnswer.paper_record_id == PaperRecord.id)
         .where(Question.question_type.in_(SOLVE_TYPES), UserAnswer.reviewed_at.is_(None))
     )
     stmt = _apply_filters(stmt, question_type, keyword)
+    stmt = _apply_paper_filter(stmt, paper, paper_record_id)
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
     rows = db.execute(
         stmt.options(selectinload(UserAnswer.question))
@@ -124,7 +153,7 @@ def list_pending_grades(
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
-    question_ids = [record.question_id for record, _ in rows]
+    question_ids = [record.question_id for record, _, _ in rows]
     ai_map = _ai_suggestions(db, question_ids)
     figures = _figure_map(db, question_ids)
 
@@ -145,8 +174,10 @@ def list_pending_grades(
             analysis=question.analysis,
             figure_urls=figures.get(question.id, []),
             image_urls=record.image_urls or [],
+            source="整卷" if record.paper_record_id is not None else "练习",
+            paper_title=_paper_title(paper_record),
         )
-        for record, student in rows
+        for record, student, paper_record in rows
         for question in [record.question]
     ]
     return Page[PendingGradeItem](items=items, total=total, page=page, page_size=page_size)
@@ -158,19 +189,23 @@ def list_graded_history(
     page_size: int = Query(20, ge=1, le=100),
     question_type: int | None = Query(None, description="题型筛选：4 解答 / 5 证明 / 6 应用"),
     keyword: str | None = Query(None, description="模糊匹配题号或题干"),
+    paper: str | None = Query(None, description="按整卷筛选，形如 2023-天津卷"),
+    paper_record_id: int | None = Query(None, description="按整卷成绩记录筛选"),
     db: Session = Depends(get_db),
     user_id: int = Depends(require_user_id),
 ) -> Page[GradeHistoryItem]:
     student = aliased(User)
     grader = aliased(User)
     stmt = (
-        select(UserAnswer, Question, student, grader)
+        select(UserAnswer, Question, student, grader, PaperRecord)
         .join(Question, UserAnswer.question_id == Question.id)
         .join(student, UserAnswer.user_id == student.id)
         .outerjoin(grader, UserAnswer.grader_id == grader.id)
+        .outerjoin(PaperRecord, UserAnswer.paper_record_id == PaperRecord.id)
         .where(Question.question_type.in_(SOLVE_TYPES), UserAnswer.reviewed_at.is_not(None))
     )
     stmt = _apply_filters(stmt, question_type, keyword)
+    stmt = _apply_paper_filter(stmt, paper, paper_record_id)
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
     rows = db.execute(
         stmt.order_by(UserAnswer.reviewed_at.desc(), UserAnswer.id.desc())
@@ -191,8 +226,10 @@ def list_graded_history(
             grader_name=_user_name(grader_row),
             reviewed_at=record.reviewed_at,
             image_urls=record.image_urls or [],
+            source="整卷" if record.paper_record_id is not None else "练习",
+            paper_title=_paper_title(paper_record),
         )
-        for record, question, student_row, grader_row in rows
+        for record, question, student_row, grader_row, paper_record in rows
     ]
     return Page[GradeHistoryItem](items=items, total=total, page=page, page_size=page_size)
 
@@ -209,6 +246,13 @@ def grading_summary(
         .where(Question.question_type.in_(SOLVE_TYPES))
     )
     pending_total = db.execute(base.where(UserAnswer.reviewed_at.is_(None))).scalar_one()
+    # 待批改按来源拆分：整卷（限时模拟交卷）与单题练习
+    exam_pending = db.execute(
+        base.where(UserAnswer.reviewed_at.is_(None), UserAnswer.paper_record_id.is_not(None))
+    ).scalar_one()
+    practice_pending = db.execute(
+        base.where(UserAnswer.reviewed_at.is_(None), UserAnswer.paper_record_id.is_(None))
+    ).scalar_one()
     reviewed_total = db.execute(base.where(UserAnswer.reviewed_at.is_not(None))).scalar_one()
     today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     reviewed_today = db.execute(
@@ -234,6 +278,8 @@ def grading_summary(
         reviewed_total=reviewed_total,
         reviewed_today=reviewed_today,
         average_score_rate=average_score_rate,
+        exam_pending=exam_pending,
+        practice_pending=practice_pending,
     )
 
 
@@ -274,6 +320,24 @@ def my_grade(
     )
 
 
+def _recalc_paper_score(db: Session, paper_record_id: int) -> float | None:
+    """整卷得分 = 客观题得分 + 已批改主观题得分之和（未批改的主观题按 0 计）。"""
+    paper = db.get(PaperRecord, paper_record_id)
+    if paper is None:
+        return None
+    rows = db.execute(
+        select(Question.question_type, UserAnswer.score)
+        .join(Question, UserAnswer.question_id == Question.id)
+        .where(UserAnswer.paper_record_id == paper_record_id)
+    ).all()
+    total = 0.0
+    for question_type, score in rows:
+        if question_type in OBJECTIVE_TYPES or score is not None:
+            total += float(score or 0)
+    paper.score = round(total, 1)
+    return float(paper.score)
+
+
 @router.post("/grading/{answer_id}", response_model=GradeResult, summary="教师人工批改")
 def grade_answer(
     answer_id: int,
@@ -305,6 +369,12 @@ def grade_answer(
     if payload.score < max_score * PASS_RATIO:
         collect_wrong_question(db, record.user_id, question.id)
 
+    # 整卷作答：把本题得分并入整卷成绩，学生端成绩记录随之更新
+    paper_score: float | None = None
+    if record.paper_record_id is not None:
+        db.flush()
+        paper_score = _recalc_paper_score(db, record.paper_record_id)
+
     db.commit()
     db.refresh(record)
 
@@ -315,4 +385,5 @@ def grade_answer(
         comment=record.comment,
         grader_name=_user_name(grader) if grader is not None else "未知用户",
         reviewed_at=record.reviewed_at,
+        paper_score=paper_score,
     )

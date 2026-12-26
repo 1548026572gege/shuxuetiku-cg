@@ -51,9 +51,14 @@ class AssignmentOut(BaseModel):
     id: int
     class_id: int
     class_name: str
-    paper_id: int
+    # 自建试卷作业的试卷 id；真题卷作业为 None
+    paper_id: int | None = None
     paper_title: str
     title: str
+    # custom 自建试卷 / real 真题卷（在线整卷作答）
+    kind: str = "custom"
+    real_year: int | None = None
+    real_paper: str | None = None
     question_count: int
     total_score: float
     due_at: datetime | None = None
@@ -63,6 +68,8 @@ class AssignmentOut(BaseModel):
     # done（已完成）/ pending（未完成）
     my_status: str
     my_submitted_at: datetime | None = None
+    # 该卷在本班成员中待批改的解答题条数（自建试卷为 0）
+    pending_grading: int = 0
 
 
 class ClassDetailOut(ClassOut):
@@ -71,9 +78,14 @@ class ClassDetailOut(ClassOut):
 
 
 class AssignmentCreateIn(BaseModel):
-    """布置作业：试卷必选，标题留空时用试卷标题。"""
+    """布置作业：自建试卷（paper_id）与真题卷（real_year + real_paper）二选一。
 
-    paper_id: int
+    标题留空时沿用试卷标题（真题卷用「年份-卷别」）。
+    """
+
+    paper_id: int | None = None
+    real_year: int | None = Field(default=None, ge=1949, le=2100)
+    real_paper: str | None = Field(default=None, max_length=64)
     title: str | None = Field(default=None, max_length=128)
     due_at: datetime | None = None
 

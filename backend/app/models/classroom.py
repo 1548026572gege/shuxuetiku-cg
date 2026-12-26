@@ -59,8 +59,13 @@ class Assignment(Base):
     class_id: Mapped[int] = mapped_column(
         ForeignKey("class_group.id", ondelete="CASCADE"), index=True
     )
-    paper_id: Mapped[int] = mapped_column(ForeignKey("paper.id", ondelete="CASCADE"))
+    # 自建试卷作业指向 paper；真题卷作业不关联自建试卷（存 NULL）
+    paper_id: Mapped[int | None] = mapped_column(ForeignKey("paper.id", ondelete="CASCADE"))
     title: Mapped[str] = mapped_column(String(128))
+    # custom 自建试卷 / real 真题卷（在线整卷作答）
+    kind: Mapped[str] = mapped_column(String(16), default="custom")
+    real_year: Mapped[int | None] = mapped_column(Integer)
+    real_paper: Mapped[str | None] = mapped_column(String(64))
     due_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("user.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
