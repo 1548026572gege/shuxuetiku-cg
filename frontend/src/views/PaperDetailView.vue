@@ -158,6 +158,7 @@ onMounted(load)
         <div class="action-group">
           <button class="btn" @click="openPrint('question')">整卷预览 / 打印</button>
           <RouterLink class="btn" :to="`/papers/custom/${paperId}/blueprint`">双向细目表</RouterLink>
+          <RouterLink class="btn" :to="`/papers/custom/${paperId}/answer-sheet`">答题卡</RouterLink>
           <button
             v-for="version in PAPER_VERSIONS"
             :key="version.value"

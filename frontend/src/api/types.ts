@@ -415,3 +415,22 @@ export interface PaperBlueprint {
   checks: BlueprintCheck[]
   warnings: string[]
 }
+
+export interface AnswerSheetBlock {
+  count: number
+  score: number | null
+}
+
+export interface AnswerSheetSpec {
+  paper_id: number
+  title: string
+  subtitle: string | null
+  duration: number | null
+  total_score: number
+  single: AnswerSheetBlock
+  multi: AnswerSheetBlock
+  blank: AnswerSheetBlock
+  solve_scores: number[]
+  order: string[]
+  warnings: string[]
+}

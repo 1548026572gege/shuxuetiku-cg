@@ -184,3 +184,28 @@ class PaperBlueprint(BaseModel):
     items: list[BlueprintItem] = []
     checks: list[BlueprintCheck] = []
     warnings: list[str] = []
+
+
+class AnswerSheetBlock(BaseModel):
+    """答题卡某一客观题板块：题量与每题分值。"""
+
+    count: int = 0
+    score: float | None = None
+
+
+class AnswerSheetSpec(BaseModel):
+    """按试卷生成的答题卡版式参数（前端据此绘制 A3 两页）。"""
+
+    paper_id: int
+    title: str
+    subtitle: str | None = None
+    duration: int | None = None
+    total_score: float = 0
+    single: AnswerSheetBlock = AnswerSheetBlock()
+    multi: AnswerSheetBlock = AnswerSheetBlock()
+    blank: AnswerSheetBlock = AnswerSheetBlock()
+    # 各解答题分值，按试卷中的先后顺序
+    solve_scores: list[float] = []
+    # 题型呈现顺序：single / multi / blank / solve
+    order: list[str] = []
+    warnings: list[str] = []

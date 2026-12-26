@@ -11,6 +11,7 @@ from app.db.base import get_db
 from app.models.paper import Paper, PaperItem
 from app.schemas.common import Message
 from app.schemas.paper import (
+    AnswerSheetSpec,
     AssembleDraft,
     AssembleRequest,
     PaperBlueprint,
@@ -20,6 +21,7 @@ from app.schemas.paper import (
     PaperSummary,
     PaperUpdate,
 )
+from app.services.answer_sheet import build_answer_sheet
 from app.services.blueprint import build_blueprint
 from app.services.paper import assemble_draft, create_paper, load_paper, recalc_paper
 from app.services.paper_export import VERSION_LABELS, build_paper_html
@@ -69,6 +71,15 @@ def get_paper(paper_id: int, db: Session = Depends(get_db)) -> PaperDetail:
 @router.get("/custom/{paper_id}/blueprint", response_model=PaperBlueprint, summary="双向细目表与覆盖检查")
 def get_blueprint(paper_id: int, db: Session = Depends(get_db)) -> PaperBlueprint:
     return build_blueprint(db, _ensure_paper(db, paper_id))
+
+
+@router.get(
+    "/custom/{paper_id}/answer-sheet",
+    response_model=AnswerSheetSpec,
+    summary="按试卷生成答题卡版式参数",
+)
+def get_answer_sheet(paper_id: int, db: Session = Depends(get_db)) -> AnswerSheetSpec:
+    return build_answer_sheet(_ensure_paper(db, paper_id))
 
 
 @router.patch("/custom/{paper_id}", response_model=PaperDetail, summary="更新试卷信息")

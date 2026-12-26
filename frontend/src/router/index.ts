@@ -65,6 +65,12 @@ const router = createRouter({
       meta: { title: '双向细目表' },
     },
     {
+      path: '/papers/custom/:id(\\d+)/answer-sheet',
+      name: 'paper-answer-sheet',
+      component: () => import('../views/PaperAnswerSheetView.vue'),
+      meta: { title: '答题卡' },
+    },
+    {
       path: '/papers/real',
       name: 'paper-preview',
       component: () => import('../views/PaperPreviewView.vue'),

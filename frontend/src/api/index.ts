@@ -1,6 +1,7 @@
 import { http } from './client'
 import type {
   AnswerResult,
+  AnswerSheetSpec,
   AssembleDraft,
   AssembleRequest,
   AuthResponse,
@@ -144,6 +145,9 @@ export const api = {
 
   getPaperBlueprint: (id: number) =>
     http.get<PaperBlueprint>(`/papers/custom/${id}/blueprint`).then((r) => r.data),
+
+  getAnswerSheet: (id: number) =>
+    http.get<AnswerSheetSpec>(`/papers/custom/${id}/answer-sheet`).then((r) => r.data),
 
   savePaper: (payload: {
     title: string
