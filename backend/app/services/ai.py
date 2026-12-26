@@ -292,3 +292,139 @@ def grade_answer(
         "suggestion": str(data.get("suggestion") or ""),
         "analysis": str(data.get("analysis") or ""),
     }
+
+
+# ---------------------------------------------------------------- 分步解析与变式题
+
+SOLVE_PROMPT = (
+    "你是资深高考数学教师，按高考评分标准给出分步解析：先点明思路，再分步推导，"
+    "公式用 $...$，不要编造条件。"
+    "若题目给了标准答案，推导过程必须与之一致；只输出解析正文，不要输出多余说明。"
+)
+
+VARIANT_PROMPT = (
+    "你是资深高考数学命题教师，负责基于母题生成变式题。"
+    "保持考点与结构不变，只换数字或设问角度，不要与母题完全相同。"
+    "只输出 JSON 数组，不要输出解释文字。"
+    "每项字段为 stem（题干）、options（选择题为 4 个选项，每项 {key, text}，否则省略）、"
+    "answer（答案）、analysis（解析）。公式用 $...$ 包裹。"
+)
+
+
+def _strip_code_fence(text: str) -> str:
+    """剥离模型偶尔包裹的 ``` 代码块标记，返回正文。"""
+    value = (text or "").strip()
+    if not value.startswith("```"):
+        return value
+    lines = value.splitlines()[1:]
+    while lines and lines[-1].strip().startswith("```"):
+        lines.pop()
+    cleaned = "\n".join(lines).strip()
+    return cleaned or value
+
+
+def _question_parts(question: Question) -> list[str]:
+    parts = [f"【题干】\n{question.stem}"]
+    if question.options:
+        options = "；".join(
+            f"{str(item.get('key') or '')}. {str(item.get('text') or '')}"
+            for item in question.options
+        )
+        parts.append(f"【选项】\n{options}")
+    return parts
+
+
+def solve_question(question: Question, setting: UserAiSetting) -> str:
+    """生成分步解析，返回纯文本（已剥离代码块标记）。"""
+    parts = _question_parts(question)
+    if question.answer:
+        parts.append(f"【标准答案】\n{question.answer}\n请让推导过程与上述答案一致。")
+    parts.append("请给出分步解析，先点明思路，再分步推导。")
+    content = chat_completion(
+        setting.base_url,
+        decrypt_key(setting.api_key),
+        setting.model,
+        [
+            {"role": "system", "content": SOLVE_PROMPT},
+            {"role": "user", "content": "\n\n".join(parts)},
+        ],
+        timeout=120,
+    )
+    return _strip_code_fence(content)
+
+
+def _variant_options(value) -> list[dict] | None:
+    """把模型给的选项统一成 [{key, text}]；兼容「A. xxx」字符串写法。"""
+    if not isinstance(value, list):
+        return None
+    result: list[dict] = []
+    for index, item in enumerate(value):
+        key = chr(65 + index) if index < 26 else str(index + 1)
+        if isinstance(item, dict):
+            key = str(item.get("key") or key).strip() or key
+            text = str(item.get("text") or "").strip()
+        else:
+            text = str(item or "").strip()
+            for prefix in (f"{key}.", f"{key}、", f"{key}．", f"{key}:"):
+                if text.startswith(prefix):
+                    text = text[len(prefix):].strip()
+                    break
+        if text:
+            result.append({"key": key, "text": text})
+    return result or None
+
+
+def _parse_variant_json(content: str) -> list[dict]:
+    """从模型输出中解析变式题数组，失败返回空列表。"""
+    text = _strip_code_fence(content)
+    start, end = text.find("["), text.rfind("]")
+    if start == -1 or end <= start:
+        return []
+    try:
+        data = json.loads(text[start : end + 1])
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(data, list):
+        return []
+    items: list[dict] = []
+    for row in data:
+        if not isinstance(row, dict):
+            continue
+        stem = str(row.get("stem") or "").strip()
+        if not stem:
+            continue
+        items.append(
+            {
+                "stem": stem,
+                "options": _variant_options(row.get("options")),
+                "answer": str(row.get("answer") or "").strip(),
+                "analysis": str(row.get("analysis") or "").strip(),
+            }
+        )
+    return items
+
+
+def generate_variant(question: Question, count: int, setting: UserAiSetting) -> list[dict]:
+    """生成 1—3 道变式题；模型输出无法解析时抛 RuntimeError 由上层转可读提示。"""
+    total = max(1, min(3, int(count or 1)))
+    parts = _question_parts(question)
+    if question.answer:
+        parts.append(f"【标准答案】\n{question.answer}")
+    parts.append(
+        f"【要求】请生成 {total} 道变式题，以 JSON 数组输出；"
+        "选择题给出 4 个选项（key 为 A/B/C/D），非选择题不要给 options。"
+    )
+    content = chat_completion(
+        setting.base_url,
+        decrypt_key(setting.api_key),
+        setting.model,
+        [
+            {"role": "system", "content": VARIANT_PROMPT},
+            {"role": "user", "content": "\n\n".join(parts)},
+        ],
+        timeout=120,
+    )
+    items = _parse_variant_json(content)
+    if not items:
+        raise RuntimeError("模型返回的变式题格式不正确（未能解析出 JSON 数组），请稍后重试")
+    return items[:total]

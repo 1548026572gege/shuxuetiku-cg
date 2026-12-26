@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { api } from '../api'
 import type {
   AiGradeResult,
+  AiVariantItem,
   AnswerResult,
   AuditItem,
   MyGradeItem,
@@ -35,6 +36,8 @@ let startedAt = Date.now()
 const isChoice = computed(() => [1, 2].includes(question.value?.question_type ?? 0))
 const isMultiple = computed(() => question.value?.question_type === 2)
 const isFill = computed(() => question.value?.question_type === 3)
+// 解答题（解答/证明/应用题）才提供 AI 分步解析
+const isSolveQuestion = computed(() => [4, 5, 6].includes(question.value?.question_type ?? 0))
 const reviewMode = computed(() => route.query.mode === 'review')
 const correctKeys = computed(() => new Set(question.value?.answer?.match(/[A-E]/g) ?? []))
 
@@ -85,6 +88,10 @@ async function load(id: number) {
   solveAnswer.value = ''
   aiResult.value = null
   aiError.value = ''
+  aiAnalysis.value = ''
+  aiAnalysisError.value = ''
+  variants.value = []
+  variantError.value = ''
   result.value = null
   myGrade.value = null
   startedAt = Date.now()
@@ -251,6 +258,57 @@ async function runAiGrade() {
     aiError.value = (err as Error).message
   } finally {
     aiBusy.value = false
+  }
+}
+
+// AI 分步解析与变式题：结果都先进内容审核队列，教师通过后才入库
+const aiAnalysis = ref('')
+const aiAnalysisBusy = ref(false)
+const aiAnalysisError = ref('')
+const variants = ref<AiVariantItem[]>([])
+const variantBusy = ref(false)
+const variantError = ref('')
+
+async function runAiAnalysis() {
+  const current = question.value
+  if (!current || aiAnalysisBusy.value) return
+  if (!auth.isLoggedIn) {
+    notice.value = '请先登录后再使用 AI 分步解析'
+    return
+  }
+  aiAnalysisBusy.value = true
+  aiAnalysisError.value = ''
+  aiAnalysis.value = ''
+  try {
+    const result = await api.aiSolve(current.id)
+    aiAnalysis.value = result.analysis
+    notice.value = 'AI 解析已生成，已提交审核队列'
+    await loadHistory(current.id)
+  } catch (err) {
+    aiAnalysisError.value = (err as Error).message
+  } finally {
+    aiAnalysisBusy.value = false
+  }
+}
+
+async function generateVariant() {
+  const current = question.value
+  if (!current || variantBusy.value) return
+  if (!auth.isLoggedIn) {
+    notice.value = '请先登录后再生成变式题'
+    return
+  }
+  variantBusy.value = true
+  variantError.value = ''
+  try {
+    const result = await api.aiVariant(current.id, 1)
+    variants.value = [...variants.value, ...result.items]
+    notice.value = '变式题已生成，已提交审核队列'
+    await loadHistory(current.id)
+  } catch (err) {
+    variantError.value = (err as Error).message
+  } finally {
+    variantBusy.value = false
   }
 }
 
@@ -482,9 +540,37 @@ watch(
           </template>
         </section>
 
+        <section v-if="variants.length || variantError" class="card card-pad ai-variant">
+          <h2 class="block-title"><span class="block-index">变式</span>AI 生成的变式题（待教师审核）</h2>
+          <p v-if="variantError" class="ai-error small">
+            {{ variantError }} · <RouterLink to="/settings/ai">去 AI 设置</RouterLink>
+          </p>
+          <ul v-if="variants.length" class="variant-list">
+            <li v-for="(item, index) in variants" :key="index" class="variant-item">
+              <details open>
+                <summary class="mini-title">
+                  变式 {{ index + 1 }}（已提交审核队列）
+                </summary>
+                <p class="body-text"><MathText :text="item.stem" /></p>
+                <ul v-if="item.options?.length" class="variant-options">
+                  <li v-for="option in item.options" :key="option.key">
+                    <span class="option-key">{{ option.key }}</span>
+                    <MathText :text="option.text" />
+                  </li>
+                </ul>
+                <p class="body-text"><strong>答案：</strong><MathText :text="item.answer" /></p>
+                <p class="body-text"><strong>解析：</strong><MathText :text="item.analysis" /></p>
+              </details>
+            </li>
+          </ul>
+        </section>
+
         <div class="action-bar">
           <button class="btn btn-primary" type="button" @click="revealed = !revealed">
             {{ revealed ? '收起答案与解析' : '先思考，再看答案与解析' }}
+          </button>
+          <button class="btn" type="button" :disabled="variantBusy" @click="generateVariant">
+            {{ variantBusy ? '生成中…' : '生成变式题' }}
           </button>
           <button class="btn" type="button" :disabled="favoriteBusy" @click="toggleFavorite">
             {{ question.is_favorite ? '★ 已收藏' : '☆ 收藏' }}
@@ -521,9 +607,29 @@ watch(
             <p class="answer-text"><MathText :text="question.answer" /></p>
           </section>
 
-          <section v-if="question.analysis" class="card card-pad">
-            <h2 class="block-title"><span class="block-index">解析</span>分步过程</h2>
-            <p class="body-text"><MathText :text="question.analysis" /></p>
+          <section v-if="question.analysis || isSolveQuestion" class="card card-pad">
+            <div class="row wrap gap-8 section-row">
+              <h2 class="block-title"><span class="block-index">解析</span>分步过程</h2>
+              <button
+                v-if="isSolveQuestion"
+                class="btn btn-sm"
+                type="button"
+                :disabled="aiAnalysisBusy"
+                @click="runAiAnalysis"
+              >
+                {{ aiAnalysisBusy ? 'AI 解析中…' : 'AI 分步解析' }}
+              </button>
+            </div>
+            <p v-if="question.analysis" class="body-text"><MathText :text="question.analysis" /></p>
+            <p v-else class="muted small">题库暂无解析，可用 AI 生成分步解析。</p>
+            <p v-if="aiAnalysisError" class="ai-error small">
+              {{ aiAnalysisError }} · <RouterLink to="/settings/ai">去 AI 设置</RouterLink>
+            </p>
+            <details v-if="aiAnalysis" class="ai-fold" open>
+              <summary class="mini-title">AI 生成的解析（待教师审核）</summary>
+              <p class="body-text"><MathText :text="aiAnalysis" /></p>
+              <p class="muted small">已提交审核队列，教师通过后写入题目解析。</p>
+            </details>
           </section>
 
           <section v-if="question.board_content" class="card card-pad board-card">
@@ -1094,5 +1200,66 @@ watch(
 
 .version-list .btn {
   margin-left: auto;
+}
+
+.section-row {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.section-row .block-title {
+  margin-bottom: 0;
+}
+
+.ai-fold {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px dashed #dde7f1;
+  border-radius: var(--radius-md);
+  background: linear-gradient(150deg, #f6fafd 0%, #ffffff 70%);
+}
+
+.ai-fold summary {
+  cursor: pointer;
+}
+
+.ai-variant {
+  background: linear-gradient(150deg, #f7fbf8 0%, #ffffff 70%);
+  border-color: #d8eadf;
+}
+
+.variant-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.variant-item {
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--c-line);
+}
+
+.variant-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.variant-item summary {
+  cursor: pointer;
+  color: var(--c-green);
+}
+
+.variant-options {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px;
+  font-size: 14px;
+  color: var(--c-ink-soft);
 }
 </style>

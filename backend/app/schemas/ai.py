@@ -49,3 +49,29 @@ class AiGradeOut(BaseModel):
     mistakes: list[str]
     suggestion: str
     analysis: str
+
+
+class AiSolveOut(BaseModel):
+    """AI 分步解析结果，audit_id 对应 content_audit 待审记录。"""
+
+    analysis: str
+    audit_id: int
+
+
+class AiVariantIn(BaseModel):
+    # 一次生成 1—3 道，超出范围由接口拒绝
+    count: int = Field(default=1, ge=1, le=3, description="生成数量，1—3 道")
+
+
+class AiVariantItem(BaseModel):
+    stem: str
+    # 选择题为 [{key, text}]，非选择题为 null
+    options: list[dict] | None = None
+    answer: str
+    analysis: str
+
+
+class AiVariantOut(BaseModel):
+    items: list[AiVariantItem]
+    # 与 items 一一对应的待审记录 id
+    audit_ids: list[int]

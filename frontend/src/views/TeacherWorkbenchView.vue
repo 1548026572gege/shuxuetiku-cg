@@ -194,6 +194,7 @@ onMounted(async () => {
                 <span class="chip" :class="item.source === 'ai' ? 'chip-accent' : 'chip-primary'">
                   {{ item.source === 'ai' ? 'AI' : '人工' }}
                 </span>
+                <span class="chip">{{ item.output.startsWith('变式') ? '变式' : '解析' }}</span>
               </td>
               <td class="muted">{{ formatTime(item.created_at) }}</td>
               <td>

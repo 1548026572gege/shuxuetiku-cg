@@ -1,6 +1,8 @@
-"""AI 批改接口：模型商信息、用户自带 Key 的设置、连通测试与解答题批改。"""
+"""AI 批改接口：模型商信息、用户自带 Key 的设置、连通测试、解答题批改与分步解析/变式题生成。"""
 
 from __future__ import annotations
+
+import json
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -11,15 +13,27 @@ from app.db.base import get_db
 from app.models.ai import UserAiSetting
 from app.models.content import ContentAudit
 from app.models.question import Question
-from app.schemas.ai import AiGradeIn, AiGradeOut, AiProviderOut, AiSettingIn, AiSettingOut
+from app.schemas.ai import (
+    AiGradeIn,
+    AiGradeOut,
+    AiProviderOut,
+    AiSettingIn,
+    AiSettingOut,
+    AiSolveOut,
+    AiVariantIn,
+    AiVariantItem,
+    AiVariantOut,
+)
 from app.services.ai import (
     PROVIDERS,
     PROVIDER_KEYS,
     decrypt_key,
     encrypt_key,
     friendly_error,
+    generate_variant,
     grade_answer,
     mask_key,
+    solve_question,
     test_setting,
 )
 
@@ -128,3 +142,78 @@ def grade(
     )
     db.commit()
     return AiGradeOut(**result)
+
+
+def _require_question(db: Session, question_id: int) -> Question:
+    question = db.get(Question, question_id)
+    if question is None:
+        raise HTTPException(status_code=404, detail="题目不存在")
+    return question
+
+
+def _require_setting(db: Session, user_id: int) -> UserAiSetting:
+    setting = _get_setting(db, user_id)
+    if setting is None or not setting.api_key:
+        raise HTTPException(status_code=400, detail="请先在 AI 设置页配置模型")
+    return setting
+
+
+@router.post("/ai/solve/{question_id}", response_model=AiSolveOut, summary="AI 分步解析")
+def solve(
+    question_id: int,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
+) -> AiSolveOut:
+    question = _require_question(db, question_id)
+    setting = _require_setting(db, user_id)
+    try:
+        analysis = solve_question(question, setting)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=friendly_error(str(exc))) from exc
+
+    # 解析先进审核队列，教师通过后再写入题目
+    audit = ContentAudit(
+        question_id=question.id,
+        source="ai",
+        model=setting.model,
+        output=analysis or "（模型未返回解析文本）",
+        status="pending",
+    )
+    db.add(audit)
+    db.commit()
+    db.refresh(audit)
+    return AiSolveOut(analysis=analysis, audit_id=audit.id)
+
+
+@router.post("/ai/variant/{question_id}", response_model=AiVariantOut, summary="AI 生成变式题")
+def variant(
+    payload: AiVariantIn,
+    question_id: int,
+    db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
+) -> AiVariantOut:
+    question = _require_question(db, question_id)
+    setting = _require_setting(db, user_id)
+    try:
+        items = generate_variant(question, payload.count, setting)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=friendly_error(str(exc))) from exc
+
+    # 每道变式单独入队，首行标注序号便于教师区分
+    audit_ids: list[int] = []
+    for index, item in enumerate(items, start=1):
+        audit = ContentAudit(
+            question_id=question.id,
+            source="ai",
+            model=setting.model,
+            output=f"变式 {index}\n{json.dumps(item, ensure_ascii=False)}",
+            status="pending",
+        )
+        db.add(audit)
+        db.flush()
+        audit_ids.append(audit.id)
+    db.commit()
+    return AiVariantOut(
+        items=[AiVariantItem(**item) for item in items],
+        audit_ids=audit_ids,
+    )

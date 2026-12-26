@@ -529,6 +529,25 @@ export interface AiGradeResult {
   analysis: string
 }
 
+// AI 分步解析：audit_id 为对应的待审记录
+export interface AiSolveResult {
+  analysis: string
+  audit_id: number
+}
+
+export interface AiVariantItem {
+  stem: string
+  // 选择题为 [{key, text}]，非选择题为 null
+  options: OptionItem[] | null
+  answer: string
+  analysis: string
+}
+
+export interface AiVariantResult {
+  items: AiVariantItem[]
+  audit_ids: number[]
+}
+
 export interface PendingGradeItem {
   answer_id: number
   question_id: number

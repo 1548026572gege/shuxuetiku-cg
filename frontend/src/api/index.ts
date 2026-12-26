@@ -3,6 +3,8 @@ import type {
   AiGradeResult,
   AiProvider,
   AiSetting,
+  AiSolveResult,
+  AiVariantResult,
   AnswerResult,
   AnswerSheetSpec,
   AssembleDraft,
@@ -235,6 +237,17 @@ export const api = {
 
   aiGrade: (payload: { question_id: number; answer: string; max_score?: number | null }) =>
     http.post<AiGradeResult>('/ai/grade', payload, { timeout: 120000 }).then((r) => r.data),
+
+  // 分步解析与变式题生成长文本耗时更久，超时同样放宽到 120s
+  aiSolve: (questionId: number) =>
+    http
+      .post<AiSolveResult>(`/ai/solve/${questionId}`, null, { timeout: 120000 })
+      .then((r) => r.data),
+
+  aiVariant: (questionId: number, count = 1) =>
+    http
+      .post<AiVariantResult>(`/ai/variant/${questionId}`, { count }, { timeout: 120000 })
+      .then((r) => r.data),
 
   // 教师人工批改：待批改队列、给分、批改历史与统计
   getPendingGrades: (params: {
