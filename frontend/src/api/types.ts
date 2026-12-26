@@ -485,3 +485,26 @@ export interface AiGradeResult {
   suggestion: string
   analysis: string
 }
+
+export interface PendingGradeItem {
+  answer_id: number
+  question_id: number
+  question_code: string
+  stem: string
+  question_type: number
+  type_label: string
+  max_score: number
+  user_answer: string | null
+  student_name: string
+  created_at: string
+  ai_suggestion: string | null
+  ai_score: number | null
+}
+
+export interface GradeResult {
+  answer_id: number
+  score: number
+  comment: string | null
+  grader_name: string
+  reviewed_at: string
+}

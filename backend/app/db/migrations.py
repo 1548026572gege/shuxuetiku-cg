@@ -31,6 +31,23 @@ def run_migrations() -> None:
                     {"password_hash": hash_password(DEMO_PASSWORD)},
                 )
 
+        if "user_answer" in tables:
+            columns = {column["name"] for column in inspector.get_columns("user_answer")}
+            # 教师人工批改：得分、评语、批改人与批改时间
+            if "score" not in columns:
+                conn.execute(text("ALTER TABLE user_answer ADD COLUMN score REAL"))
+            if "comment" not in columns:
+                conn.execute(text("ALTER TABLE user_answer ADD COLUMN comment TEXT"))
+            if "grader_id" not in columns:
+                conn.execute(
+                    text(
+                        "ALTER TABLE user_answer ADD COLUMN grader_id INTEGER "
+                        "REFERENCES user(id) ON DELETE SET NULL"
+                    )
+                )
+            if "reviewed_at" not in columns:
+                conn.execute(text("ALTER TABLE user_answer ADD COLUMN reviewed_at DATETIME"))
+
         if "question" in tables:
             columns = {column["name"] for column in inspector.get_columns("question")}
             if "geometry" not in columns:

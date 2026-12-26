@@ -107,6 +107,12 @@ const router = createRouter({
       meta: { title: '错题本', requiresAuth: true },
     },
     {
+      path: '/grading',
+      name: 'grading',
+      component: () => import('../views/GradingView.vue'),
+      meta: { title: '教师批改', requiresAuth: true },
+    },
+    {
       path: '/plan',
       name: 'plan',
       component: () => import('../views/PlanView.vue'),

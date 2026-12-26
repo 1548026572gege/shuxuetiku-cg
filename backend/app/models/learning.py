@@ -2,7 +2,19 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -32,6 +44,11 @@ class UserAnswer(Base):
     duration: Mapped[int | None] = mapped_column(Integer)  # 用时（秒）
     mode: Mapped[str] = mapped_column(String(16), default="practice")  # practice/exam/review
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # 教师人工批改（解答题）：得分、评语、批改人与批改时间
+    score: Mapped[float | None] = mapped_column(Float)
+    comment: Mapped[str | None] = mapped_column(Text)
+    grader_id: Mapped[int | None] = mapped_column(ForeignKey("user.id", ondelete="SET NULL"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     question: Mapped[Question] = relationship()
 

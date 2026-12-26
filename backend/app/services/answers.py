@@ -13,6 +13,27 @@ from app.services.judge import judge_answer
 from app.services.review import apply_review_result, schedule_new
 
 
+def collect_wrong_question(
+    db: Session, user_id: int, question_id: int, reason: str = "自动收录"
+) -> WrongQuestion:
+    """把题目收录进该学生的错题本，已存在则返回原记录。
+
+    与自动判分共用同一套收录口径（`schedule_new` 安排首次复习），只 flush 不 commit。
+    """
+    wrong = db.execute(
+        select(WrongQuestion).where(
+            WrongQuestion.user_id == user_id, WrongQuestion.question_id == question_id
+        )
+    ).scalars().first()
+    if wrong is not None:
+        return wrong
+    wrong = WrongQuestion(user_id=user_id, question_id=question_id, reason=reason)
+    schedule_new(wrong)
+    db.add(wrong)
+    db.flush()
+    return wrong
+
+
 def submit_answer(
     db: Session,
     user_id: int,

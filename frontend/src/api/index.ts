@@ -14,6 +14,7 @@ import type {
   ExamRecord,
   ExamResult,
   FavoriteItem,
+  GradeResult,
   HomeOverview,
   KPNode,
   PageResult,
@@ -21,6 +22,7 @@ import type {
   PaperBlueprint,
   PaperGroup,
   PaperSummary,
+  PendingGradeItem,
   QuestionBrief,
   QuestionDetail,
   QuestionFilters,
@@ -209,4 +211,11 @@ export const api = {
 
   aiGrade: (payload: { question_id: number; answer: string; max_score?: number | null }) =>
     http.post<AiGradeResult>('/ai/grade', payload, { timeout: 120000 }).then((r) => r.data),
+
+  // 教师人工批改：待批改队列与给分
+  getPendingGrades: (params: { page?: number; page_size?: number }) =>
+    http.get<PageResult<PendingGradeItem>>('/grading/pending', { params }).then((r) => r.data),
+
+  gradeAnswer: (answerId: number, payload: { score: number; comment?: string | null }) =>
+    http.post<GradeResult>(`/grading/${answerId}`, payload).then((r) => r.data),
 }
