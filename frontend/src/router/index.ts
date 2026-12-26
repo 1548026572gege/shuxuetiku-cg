@@ -125,6 +125,12 @@ const router = createRouter({
       meta: { title: '教师批改', requiresAuth: true },
     },
     {
+      path: '/quality',
+      name: 'quality',
+      component: () => import('../views/QualityView.vue'),
+      meta: { title: '质量看板', requiresAuth: true },
+    },
+    {
       path: '/imports',
       name: 'imports',
       component: () => import('../views/ImportView.vue'),

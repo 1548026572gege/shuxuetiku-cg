@@ -771,3 +771,77 @@ export interface ImportCommitResult {
   skipped: number
   errors: string[]
 }
+
+// 质量看板：难度/题型分布、年份与配图覆盖、缺失项与实测样本
+export interface DifficultyBucket {
+  difficulty: number
+  count: number
+}
+
+export interface TypeBucket {
+  question_type: number
+  label: string
+  count: number
+}
+
+export interface YearCoverage {
+  min: number | null
+  max: number | null
+  years: number[]
+  empty_years: number[]
+}
+
+export interface FigureCoverage {
+  with_figure: number
+  // 占比按 0—1 返回
+  ratio: number
+}
+
+export interface AnswerStats {
+  answered_questions: number
+  measured_questions: number
+}
+
+export interface QualityOverview {
+  question_total: number
+  difficulty_dist: DifficultyBucket[]
+  type_dist: TypeBucket[]
+  year_coverage: YearCoverage
+  figure_coverage: FigureCoverage
+  answer_missing: number
+  analysis_missing: number
+  kp_unlinked: number
+  answer_stats: AnswerStats
+}
+
+export interface QualityIssueItem {
+  question_id: number
+  code: string
+  // 题干摘要，由后端截断
+  stem_excerpt: string
+  reason: string
+}
+
+export interface DifficultySuggestion {
+  question_id: number
+  code: string
+  current: number
+  suggested: number
+  // 实测正确率 0—1
+  accuracy: number
+  sample: number
+}
+
+export interface CalibrateChange {
+  question_id: number
+  code: string
+  old: number
+  new: number
+}
+
+export interface CalibrateResult {
+  // 实际写入的题数，dry_run 时恒为 0
+  updated: number
+  skipped: number
+  changes: CalibrateChange[]
+}

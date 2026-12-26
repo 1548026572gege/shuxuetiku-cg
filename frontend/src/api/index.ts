@@ -17,9 +17,11 @@ import type {
   AuditQueueItem,
   AuthResponse,
   AuthUser,
+  CalibrateResult,
   ClassDetail,
   ClassSummary,
   Dictionaries,
+  DifficultySuggestion,
   ExamRecord,
   ExamResult,
   FavoriteItem,
@@ -39,6 +41,8 @@ import type {
   PaperGroup,
   PaperSummary,
   PendingGradeItem,
+  QualityIssueItem,
+  QualityOverview,
   QuestionBrief,
   QuestionDetail,
   QuestionFilters,
@@ -344,4 +348,18 @@ export const api = {
     http.post<ImportCommitResult>(`/imports/${id}/commit`, null, { timeout: 60000 }).then((r) => r.data),
 
   deleteImport: (id: number) => http.delete<{ detail: string }>(`/imports/${id}`).then((r) => r.data),
+
+  // 质量看板：概况、异常清单（按类型分页）、难度建议与按实测校准（默认只预览）
+  getQualityOverview: () => http.get<QualityOverview>('/quality/overview').then((r) => r.data),
+
+  getQualityIssues: (params: { kind: string; page?: number; page_size?: number }) =>
+    http.get<PageResult<QualityIssueItem>>('/quality/issues', { params }).then((r) => r.data),
+
+  getDifficultySuggestions: (limit = 50) =>
+    http
+      .get<DifficultySuggestion[]>('/quality/difficulty-suggestions', { params: { limit } })
+      .then((r) => r.data),
+
+  calibrateDifficulty: (payload: { question_ids: number[]; dry_run?: boolean }) =>
+    http.post<CalibrateResult>('/quality/calibrate', payload, { timeout: 30000 }).then((r) => r.data),
 }

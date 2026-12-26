@@ -40,6 +40,7 @@ const navGroups = [
       { path: '/classes', label: '班级作业' },
       { path: '/assignments', label: '我的作业' },
       { path: '/teacher', label: '教师工作台' },
+      { path: '/quality', label: '质量看板' },
       { path: '/grading', label: '教师批改' },
       { path: '/imports', label: '题目导入' },
       { path: '/settings/ai', label: 'AI 设置' },
