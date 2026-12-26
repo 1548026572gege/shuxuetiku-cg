@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import optional_user_id, require_user_id
@@ -11,10 +11,28 @@ from app.db.base import get_db
 from app.models.content import ContentAudit, QuestionVersion
 from app.models.learning import User
 from app.models.question import Question
-from app.schemas.audit import AuditCreate, AuditOut, AuditReview, VersionCreate, VersionOut
+from app.schemas.audit import (
+    AuditCreate,
+    AuditOut,
+    AuditQueueItem,
+    AuditQueuePage,
+    AuditReview,
+    VersionCreate,
+    VersionOut,
+)
 from app.services.audit import add_version, restore_version, review_audit
 
 router = APIRouter()
+
+# 工作台列表里的题干与待审正文只做摘要展示，避免一次返回大段解析
+STEM_LIMIT = 120
+OUTPUT_LIMIT = 300
+
+
+def _clip(text: str | None, limit: int) -> str:
+    """压缩空白后按字数截断，超出部分用省略号代替。"""
+    value = " ".join((text or "").split())
+    return value if len(value) <= limit else f"{value[:limit]}…"
 
 
 def _ensure_question(db: Session, question_id: int) -> Question:
@@ -41,6 +59,39 @@ def _version_out(db: Session, version: QuestionVersion) -> VersionOut:
     data = VersionOut.model_validate(version)
     data.editor_name = _user_name(db, version.editor_id)
     return data
+
+
+@router.get("/audits", response_model=AuditQueuePage, summary="全局待审内容队列")
+def list_audit_queue(
+    status: str = Query("pending", pattern="^(pending|approved|rejected|all)$"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _: int = Depends(require_user_id),
+) -> AuditQueuePage:
+    stmt = select(ContentAudit, Question).join(Question, ContentAudit.question_id == Question.id)
+    if status != "all":
+        stmt = stmt.where(ContentAudit.status == status)
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
+    rows = db.execute(
+        stmt.order_by(ContentAudit.id.desc()).offset((page - 1) * page_size).limit(page_size)
+    ).all()
+
+    items = [
+        AuditQueueItem(
+            id=audit.id,
+            question_id=question.id,
+            question_code=question.code,
+            stem=_clip(question.stem, STEM_LIMIT),
+            source=audit.source,
+            model=audit.model,
+            output=_clip(audit.output, OUTPUT_LIMIT),
+            created_at=audit.created_at,
+            reviewer_name=_user_name(db, audit.reviewer_id),
+        )
+        for audit, question in rows
+    ]
+    return AuditQueuePage(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/questions/{question_id}/audits", response_model=list[AuditOut], summary="审核记录")

@@ -24,6 +24,7 @@ const nav = [
   { path: '/papers', label: '真题卷库' },
   { path: '/models', label: '母题变式' },
   { path: '/wrong', label: '错题本' },
+  { path: '/teacher', label: '教师工作台' },
   { path: '/grading', label: '教师批改' },
   { path: '/favorites', label: '收藏' },
   { path: '/plan', label: '学习计划' },

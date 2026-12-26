@@ -8,6 +8,7 @@ import type {
   AssembleDraft,
   AssembleRequest,
   AuditItem,
+  AuditQueueItem,
   AuthResponse,
   AuthUser,
   Dictionaries,
@@ -82,6 +83,10 @@ export const api = {
 
   getQuestionAudits: (id: number) =>
     http.get<AuditItem[]>(`/questions/${id}/audits`).then((r) => r.data),
+
+  // 全局待审内容队列：教师工作台按状态筛选与分页查看
+  getAuditQueue: (params: { status?: string; page?: number; page_size?: number }) =>
+    http.get<PageResult<AuditQueueItem>>('/audits', { params }).then((r) => r.data),
 
   submitAudit: (id: number, payload: { output: string; source?: string; model?: string | null }) =>
     http.post<AuditItem>(`/questions/${id}/audits`, payload).then((r) => r.data),

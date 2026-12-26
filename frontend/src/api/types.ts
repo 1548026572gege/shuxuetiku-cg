@@ -478,6 +478,19 @@ export interface AuditItem {
   reviewed_at: string | null
 }
 
+export interface AuditQueueItem {
+  id: number
+  question_id: number
+  question_code: string
+  // 题干与待审正文由后端截断，仅用于列表摘要
+  stem: string
+  source: string
+  model: string | null
+  output: string
+  created_at: string
+  reviewer_name: string | null
+}
+
 export interface QuestionVersionItem {
   id: number
   question_id: number

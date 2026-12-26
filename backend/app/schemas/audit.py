@@ -36,6 +36,29 @@ class AuditOut(BaseModel):
     reviewed_at: datetime | None
 
 
+class AuditQueueItem(BaseModel):
+    """教师工作台待审队列的单条记录：题号与题干摘要用于识别，输出截断用于快速判断。"""
+
+    id: int
+    question_id: int
+    question_code: str
+    stem: str
+    source: str
+    model: str | None
+    output: str
+    created_at: datetime
+    reviewer_name: str | None = None
+
+
+class AuditQueuePage(BaseModel):
+    """待审队列分页，结构与项目其它列表接口一致。"""
+
+    items: list[AuditQueueItem]
+    total: int
+    page: int
+    page_size: int
+
+
 class VersionCreate(BaseModel):
     note: str | None = Field(default=None, max_length=128)
 
