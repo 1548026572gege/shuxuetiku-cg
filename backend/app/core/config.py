@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     CHROMIUM_PATH: str = ""
     # KaTeX 静态资源目录，留空则使用前端 node_modules 中的 katex/dist
     KATEX_DIR: str = ""
+    # Tectonic 可执行文件路径，留空则按 PATH 与常见安装目录查找
+    TECTONIC_PATH: str = ""
 
     model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", env_prefix="APP_", extra="ignore")
 

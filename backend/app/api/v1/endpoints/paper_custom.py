@@ -25,6 +25,7 @@ from app.services.answer_sheet import build_answer_sheet
 from app.services.blueprint import build_blueprint
 from app.services.paper import assemble_draft, create_paper, load_paper, recalc_paper
 from app.services.paper_export import VERSION_LABELS, build_paper_html
+from app.services.paper_latex import build_latex, compile_latex, tectonic_path
 from app.services.pdf import html_to_pdf
 
 router = APIRouter()
@@ -160,5 +161,40 @@ def export_paper_pdf(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     filename = f"{paper.title}-{VERSION_LABELS.get(version, '题目版')}.pdf"
+    headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"}
+    return Response(content=content, media_type="application/pdf", headers=headers)
+
+
+@router.get("/custom/{paper_id}/export.tex", summary="导出 LaTeX 源码")
+def export_paper_tex(
+    paper_id: int,
+    version: str = Query("question", pattern="^(question|answer|analysis)$"),
+    db: Session = Depends(get_db),
+) -> Response:
+    paper = _ensure_paper(db, paper_id)
+    tex, _ = build_latex(db, paper, version)
+    filename = f"{paper.title}-{VERSION_LABELS.get(version, '题目版')}.tex"
+    headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"}
+    return Response(content=tex.encode("utf-8"), media_type="application/x-tex", headers=headers)
+
+
+@router.get("/custom/{paper_id}/export-latex.pdf", summary="Tectonic 编译 LaTeX 版 PDF")
+def export_paper_latex_pdf(
+    paper_id: int,
+    version: str = Query("question", pattern="^(question|answer|analysis)$"),
+    db: Session = Depends(get_db),
+) -> Response:
+    if tectonic_path() is None:
+        raise HTTPException(
+            status_code=503,
+            detail="未找到 Tectonic，请先安装并配置 APP_TECTONIC_PATH（见部署文档 8.8）",
+        )
+    paper = _ensure_paper(db, paper_id)
+    tex, assets = build_latex(db, paper, version)
+    try:
+        content = compile_latex(tex, assets)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    filename = f"{paper.title}-{VERSION_LABELS.get(version, '题目版')}-LaTeX.pdf"
     headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"}
     return Response(content=content, media_type="application/pdf", headers=headers)

@@ -21,6 +21,9 @@ backend/app/static/figures/*/*
 # 导出的真题卷 PDF（由 backend/scripts/export_paper_pdfs.py 生成）
 pdf/
 
+# LaTeX 导出时由 SVG 转出的 PNG 缓存
+backend/data/figures_png/
+
 # 编辑器 / 系统
 .vscode/
 .idea/

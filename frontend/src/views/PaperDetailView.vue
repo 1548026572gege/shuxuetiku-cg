@@ -67,25 +67,56 @@ function openPrint(version = 'question') {
 }
 
 async function downloadPdf(version: string) {
+  await downloadFile(
+    `/api/papers/custom/${paperId.value}/export.pdf?version=${version}`,
+    `${paper.value?.title ?? '试卷'}-${versionLabel(version)}.pdf`,
+    version,
+    'PDF 生成失败，可改用“打印预览 → 另存为 PDF”',
+  )
+}
+
+/** LaTeX 版 PDF：后端用 Tectonic 编译，首次编译会下载宏包，耗时较长 */
+async function downloadLatex(version: string) {
+  await downloadFile(
+    `/api/papers/custom/${paperId.value}/export-latex.pdf?version=${version}`,
+    `${paper.value?.title ?? '试卷'}-${versionLabel(version)}-LaTeX.pdf`,
+    `latex-${version}`,
+    'LaTeX 编译失败，详见部署文档 8.8',
+  )
+}
+
+/** 只取 LaTeX 源码，便于本地改版式后自行编译 */
+async function downloadTex(version: string) {
+  await downloadFile(
+    `/api/papers/custom/${paperId.value}/export.tex?version=${version}`,
+    `${paper.value?.title ?? '试卷'}-${versionLabel(version)}.tex`,
+    'tex',
+    '源码导出失败',
+  )
+}
+
+function versionLabel(version: string): string {
+  return PAPER_VERSIONS.find((item) => item.value === version)?.label ?? '题目版'
+}
+
+async function downloadFile(url: string, filename: string, key: string, fallback: string) {
   if (!paper.value) return
-  downloading.value = version
+  downloading.value = key
   error.value = ''
-  const label = PAPER_VERSIONS.find((item) => item.value === version)?.label ?? '题目版'
   try {
-    const response = await fetch(`/api/papers/custom/${paperId.value}/export.pdf?version=${version}`)
+    const response = await fetch(url)
     if (!response.ok) {
       const data = (await response.json().catch(() => null)) as { detail?: string } | null
-      throw new Error(data?.detail ?? 'PDF 生成失败，可改用“打印预览 → 另存为 PDF”')
+      throw new Error(data?.detail ?? fallback)
     }
     const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
-    link.href = url
-    link.download = `${paper.value.title}-${label}.pdf`
+    link.href = URL.createObjectURL(blob)
+    link.download = filename
     document.body.appendChild(link)
     link.click()
     link.remove()
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000)
   } catch (err) {
     error.value = (err as Error).message
   } finally {
@@ -169,6 +200,22 @@ onMounted(load)
           >
             {{ downloading === version.value ? '生成中…' : `导出${version.label}PDF` }}
           </button>
+          <span class="latex-group">
+            <span class="muted small">LaTeX</span>
+            <button
+              v-for="version in PAPER_VERSIONS"
+              :key="`tex-${version.value}`"
+              class="btn btn-sm"
+              :disabled="!!downloading"
+              :title="`用 Tectonic 编译${version.label}版 PDF`"
+              @click="downloadLatex(version.value)"
+            >
+              {{ downloading === `latex-${version.value}` ? '编译中…' : version.label }}
+            </button>
+            <button class="btn btn-sm" :disabled="!!downloading" @click="downloadTex('question')">
+              .tex 源码
+            </button>
+          </span>
         </div>
       </div>
 
@@ -264,6 +311,15 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.latex-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  padding-left: 10px;
+  border-left: 1px dashed var(--c-line, #e5e6eb);
 }
 
 .error-box {
