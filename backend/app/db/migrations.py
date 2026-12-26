@@ -31,6 +31,11 @@ def run_migrations() -> None:
                     {"password_hash": hash_password(DEMO_PASSWORD)},
                 )
 
+        if "question" in tables:
+            columns = {column["name"] for column in inspector.get_columns("question")}
+            if "geometry" not in columns:
+                conn.execute(text("ALTER TABLE question ADD COLUMN geometry JSON"))
+
         if "wrong_question" in tables:
             columns = {column["name"] for column in inspector.get_columns("wrong_question")}
             if "review_stage" not in columns:

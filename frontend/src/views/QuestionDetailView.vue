@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { api } from '../api'
 import type { AnswerResult, QuestionDetail } from '../api/types'
 import MathText from '../components/MathText.vue'
+import GeometryBoard from '../components/GeometryBoard.vue'
 import { useAuthStore } from '../stores/auth'
 
 const route = useRoute()
@@ -197,6 +198,11 @@ watch(
           <figure v-for="(url, index) in question.figure_urls" :key="url" class="figure">
             <img :src="url" :alt="`题目配图 ${index + 1}`" loading="lazy" />
           </figure>
+        </div>
+
+        <div v-if="question.geometry" class="geometry-block">
+          <div class="geometry-caption muted small">可交互图形（JSXGraph，支持拖动与联动）</div>
+          <GeometryBoard :spec="question.geometry" />
         </div>
 
         <ul v-if="question.options?.length" class="options">
@@ -470,6 +476,14 @@ watch(
 .option.wrong {
   border-color: #e0a49a;
   background: #fdf3f1;
+}
+
+.geometry-block {
+  margin: 12px 0;
+}
+
+.geometry-caption {
+  margin-bottom: 6px;
 }
 
 .answer-panel {

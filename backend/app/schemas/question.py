@@ -80,6 +80,8 @@ class QuestionDetail(QuestionBrief):
     pitfalls: str | None = None
     source: str | None = None
     figure_urls: list[str] = []
+    # 结构化几何图形（JSXGraph），有才返回
+    geometry: dict | None = None
     knowledge_points: list[KnowledgePointBrief] = []
     relations: list[RelatedQuestion] = []
     is_favorite: bool = False
