@@ -125,6 +125,12 @@ const router = createRouter({
       meta: { title: '学习报告', requiresAuth: true },
     },
     {
+      path: '/plan/weak-points',
+      name: 'weak-points',
+      component: () => import('../views/WeakPointsView.vue'),
+      meta: { title: '薄弱点清单', requiresAuth: true },
+    },
+    {
       path: '/settings/ai',
       name: 'ai-settings',
       component: () => import('../views/AiSettingsView.vue'),

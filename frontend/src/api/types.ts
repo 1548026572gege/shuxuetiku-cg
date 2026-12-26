@@ -212,6 +212,36 @@ export interface StatsOverview {
   recent_answers: AnswerItem[]
 }
 
+export interface WeakPointItem {
+  kp_id: number
+  kp_name: string
+  module_name: string | null
+  attempts: number
+  correct: number
+  // 正确率按 0—1 返回，无作答时为 null
+  rate: number | null
+  wrong_unmastered: number
+  weak_score: number
+}
+
+export interface WeakPointList {
+  items: WeakPointItem[]
+  total: number
+}
+
+export interface LiteracyItem {
+  name: string
+  attempts: number
+  correct: number
+  rate: number | null
+  wrong_unmastered: number
+  level: '强' | '中' | '弱' | '未测'
+}
+
+export interface LiteracyList {
+  items: LiteracyItem[]
+}
+
 export interface StudyPlan {
   id: number
   title: string

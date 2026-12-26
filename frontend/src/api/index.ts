@@ -17,6 +17,7 @@ import type {
   GradeResult,
   HomeOverview,
   KPNode,
+  LiteracyList,
   PageResult,
   PaperDetail,
   PaperBlueprint,
@@ -31,6 +32,7 @@ import type {
   StatsOverview,
   StudyPlan,
   TopicSummary,
+  WeakPointList,
   WrongQuestionItem,
 } from './types'
 
@@ -152,6 +154,12 @@ export const api = {
   removeFavorite: (id: number) => http.delete(`/favorites/${id}`).then((r) => r.data),
 
   getStats: () => http.get<StatsOverview>('/stats/overview').then((r) => r.data),
+
+  // 薄弱点清单按考点聚合作答正确率与未掌握错题，能力维度按考点素养标注汇总
+  getWeakPoints: (limit = 20) =>
+    http.get<WeakPointList>('/stats/weak-points', { params: { limit } }).then((r) => r.data),
+
+  getLiteracyStats: () => http.get<LiteracyList>('/stats/literacy').then((r) => r.data),
 
   listPlans: () => http.get<StudyPlan[]>('/study-plans').then((r) => r.data),
 

@@ -84,7 +84,10 @@ onUnmounted(() => document.body.classList.remove('print-mode'))
 <template>
   <div class="container page report-page">
     <div class="report-toolbar">
-      <RouterLink class="btn btn-sm" to="/plan">← 学习计划</RouterLink>
+      <div class="row gap-8">
+        <RouterLink class="btn btn-sm" to="/plan">← 学习计划</RouterLink>
+        <RouterLink class="btn btn-sm" to="/plan/weak-points">薄弱点清单</RouterLink>
+      </div>
       <button class="btn btn-sm btn-primary" type="button" @click="printReport">打印 / 导出 PDF</button>
     </div>
 

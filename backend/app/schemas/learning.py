@@ -115,3 +115,38 @@ class StatsOverview(BaseModel):
     favorite_total: int
     mastery: list[MasteryItem]
     recent_answers: list[AnswerOut]
+
+
+class WeakPointItem(BaseModel):
+    """薄弱点：单个 level3 考点的作答正确率与未掌握错题。"""
+
+    kp_id: int
+    kp_name: str
+    module_name: str | None = None
+    attempts: int
+    correct: int
+    # 正确率按 0—1 返回，无作答时为空
+    rate: float | None = None
+    wrong_unmastered: int
+    weak_score: float
+
+
+class WeakPointList(BaseModel):
+    items: list[WeakPointItem]
+    total: int
+
+
+class LiteracyItem(BaseModel):
+    """能力维度：按考点素养标注汇总。"""
+
+    name: str
+    attempts: int
+    correct: int
+    rate: float | None = None
+    wrong_unmastered: int
+    # 强 / 中 / 弱 / 未测
+    level: str
+
+
+class LiteracyList(BaseModel):
+    items: list[LiteracyItem]

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
@@ -7,8 +7,17 @@ from app.db.base import get_db
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, UserAnswer, WrongQuestion
 from app.models.question import Question
-from app.schemas.learning import AnswerOut, MasteryItem, StatsOverview
+from app.schemas.learning import (
+    AnswerOut,
+    LiteracyItem,
+    LiteracyList,
+    MasteryItem,
+    StatsOverview,
+    WeakPointItem,
+    WeakPointList,
+)
 from app.services.knowledge import find_node_path
+from app.services.mastery import literacy_stats, weak_points
 
 router = APIRouter()
 
@@ -80,3 +89,21 @@ def stats_overview(
         mastery=mastery,
         recent_answers=[AnswerOut.model_validate(item) for item in recent],
     )
+
+
+@router.get("/weak-points", response_model=WeakPointList, summary="薄弱点清单")
+def stats_weak_points(
+    limit: int = Query(20, ge=1, le=50),
+    db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
+) -> WeakPointList:
+    rows = weak_points(db, user_id, limit=limit)
+    return WeakPointList(items=[WeakPointItem(**row) for row in rows], total=len(rows))
+
+
+@router.get("/literacy", response_model=LiteracyList, summary="能力维度（核心素养）")
+def stats_literacy(
+    db: Session = Depends(get_db), user_id: int = Depends(require_user_id)
+) -> LiteracyList:
+    rows = literacy_stats(db, user_id)
+    return LiteracyList(items=[LiteracyItem(**row) for row in rows])
