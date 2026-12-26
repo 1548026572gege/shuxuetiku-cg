@@ -614,3 +614,43 @@ export interface ClassDetail extends ClassSummary {
   members: ClassMemberItem[]
   assignments: AssignmentItem[]
 }
+
+export interface ImportItem {
+  id: number
+  // 题号：源里能取到年份与卷别时生成，否则为 IMPORT-{批次}-{序号}
+  code: string | null
+  // 题干摘要，由后端截断
+  stem: string
+  question_type: number
+  has_answer: boolean
+  has_analysis: boolean
+  // pending（待确认）/ imported（已入库）/ skipped（题号冲突跳过）/ error（解析或入库失败）
+  status: string
+  message: string | null
+  question_id: number | null
+}
+
+export interface ImportBatch {
+  id: number
+  filename: string
+  status: string
+  total: number
+  parsed: number
+  failed: number
+  imported: number
+  skipped: number
+  created_at: string
+}
+
+export interface ImportBatchDetail extends ImportBatch {
+  items: ImportItem[]
+  item_total: number
+  page: number
+  page_size: number
+}
+
+export interface ImportCommitResult {
+  imported: number
+  skipped: number
+  errors: string[]
+}

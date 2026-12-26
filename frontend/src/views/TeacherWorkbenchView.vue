@@ -315,19 +315,21 @@ onMounted(async () => {
     <section class="section">
       <div class="section-head">
         <h2 class="section-title">批量导入</h2>
+        <RouterLink class="section-more" to="/imports">进入题目导入 →</RouterLink>
       </div>
       <article class="card card-pad import-card">
-        <p>真题批量导入通过后端脚本执行，页面上不做文件上传：</p>
-        <ul class="import-list">
-          <li>
-            <code>backend/scripts/import_gaokaomath.py</code>：按年份与卷别整卷解析 LaTeX 真题
-          </li>
-          <li>
-            <code>backend/scripts/import_gaokao_compilation.py</code>：逐年真题汇编，支持
-            <code>--update</code> 就地回填
-          </li>
-        </ul>
-        <p class="muted small">建议先加 <code>--dry-run</code> 预览解析结果，详见部署文档 8.4「真题导入（可选）」</p>
+        <p>
+          在线导入：粘贴 LaTeX 试卷文本 → 解析成题目草稿 → 预览确认后写入题库，批次历史可回看与删除。
+        </p>
+        <div class="row gap-8">
+          <RouterLink class="btn btn-primary btn-sm" to="/imports">进入题目导入</RouterLink>
+          <span class="muted small">仅支持文本（单次 ≤ 2MB），zip 请本地解压后粘贴</span>
+        </div>
+        <p class="muted small">
+          历史数据仍可用脚本导入：<code>backend/scripts/import_gaokaomath.py</code> 按年份与卷别整卷解析，
+          <code>backend/scripts/import_gaokao_compilation.py</code> 逐年真题汇编（支持
+          <code>--update</code> 就地回填），建议先加 <code>--dry-run</code> 预览，详见部署文档 8.4「真题导入（可选）」。
+        </p>
       </article>
     </section>
   </div>
@@ -569,14 +571,6 @@ onMounted(async () => {
   font-size: 13.5px;
   line-height: 1.9;
   color: var(--c-ink-soft);
-}
-
-.import-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-left: 18px;
-  list-style: disc;
 }
 
 .import-card code {

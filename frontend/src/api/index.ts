@@ -22,6 +22,9 @@ import type {
   FavoriteItem,
   GradeResult,
   HomeOverview,
+  ImportBatch,
+  ImportBatchDetail,
+  ImportCommitResult,
   KPNode,
   LiteracyList,
   PageResult,
@@ -261,4 +264,19 @@ export const api = {
 
   submitAssignment: (id: number, payload: { note?: string | null; duration?: number | null }) =>
     http.post<AssignmentSubmissionItem>(`/assignments/${id}/submit`, payload).then((r) => r.data),
+
+  // 在线批量导入：LaTeX 文本解析成草稿批次，确认后写入题库
+  createImport: (payload: { filename: string; content: string }) =>
+    http.post<ImportBatchDetail>('/imports', payload, { timeout: 60000 }).then((r) => r.data),
+
+  listImports: (params: { page?: number; page_size?: number }) =>
+    http.get<PageResult<ImportBatch>>('/imports', { params }).then((r) => r.data),
+
+  getImport: (id: number, params: { page?: number; page_size?: number } = {}) =>
+    http.get<ImportBatchDetail>(`/imports/${id}`, { params }).then((r) => r.data),
+
+  commitImport: (id: number) =>
+    http.post<ImportCommitResult>(`/imports/${id}/commit`, null, { timeout: 60000 }).then((r) => r.data),
+
+  deleteImport: (id: number) => http.delete<{ detail: string }>(`/imports/${id}`).then((r) => r.data),
 }

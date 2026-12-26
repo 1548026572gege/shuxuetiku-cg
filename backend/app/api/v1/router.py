@@ -8,6 +8,7 @@ from app.api.v1.endpoints import (
     exams,
     grading,
     home,
+    importer,
     knowledge,
     learning,
     meta,
@@ -37,3 +38,4 @@ api_router.include_router(audits.router, tags=["内容审核与版本"])
 api_router.include_router(ai.router, tags=["AI 批改"])
 api_router.include_router(grading.router, tags=["教师批改"])
 api_router.include_router(classroom.router, tags=["班级作业"])
+api_router.include_router(importer.router, tags=["在线导入"])
