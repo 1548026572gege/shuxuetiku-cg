@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     ai,
     audits,
     auth,
+    classroom,
     exams,
     grading,
     home,
@@ -35,3 +36,4 @@ api_router.include_router(exams.router, prefix="/exams", tags=["整卷模拟"])
 api_router.include_router(audits.router, tags=["内容审核与版本"])
 api_router.include_router(ai.router, tags=["AI 批改"])
 api_router.include_router(grading.router, tags=["教师批改"])
+api_router.include_router(classroom.router, tags=["班级作业"])

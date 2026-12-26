@@ -551,3 +551,66 @@ export interface GradeResult {
   grader_name: string
   reviewed_at: string
 }
+
+export interface ClassSummary {
+  id: number
+  name: string
+  description: string | null
+  // 当前用户在该班的角色：owner（老师）/ student（学生）
+  role: string
+  owner_name: string | null
+  member_count: number
+  assignment_count: number
+  // 仅班级创建者可见
+  invite_code: string | null
+  created_at: string
+}
+
+export interface ClassMemberItem {
+  user_id: number
+  name: string
+  role: string
+  joined_at: string
+}
+
+export interface AssignmentItem {
+  id: number
+  class_id: number
+  class_name: string
+  paper_id: number
+  paper_title: string
+  title: string
+  question_count: number
+  total_score: number
+  due_at: string | null
+  created_at: string
+  done_count: number
+  member_count: number
+  // done（已完成）/ pending（未完成）
+  my_status: string
+  my_submitted_at: string | null
+}
+
+export interface AssignmentSubmissionItem {
+  user_id: number | null
+  user_name: string
+  note: string | null
+  duration: number | null
+  submitted_at: string
+}
+
+export interface PendingMember {
+  user_id: number
+  name: string
+  role: string
+}
+
+export interface AssignmentDetail extends AssignmentItem {
+  submissions: AssignmentSubmissionItem[]
+  pending_members: PendingMember[]
+}
+
+export interface ClassDetail extends ClassSummary {
+  members: ClassMemberItem[]
+  assignments: AssignmentItem[]
+}

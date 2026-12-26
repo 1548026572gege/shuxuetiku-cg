@@ -36,6 +36,8 @@ const navGroups = [
       { path: '/favorites', label: '收藏' },
       { path: '/plan', label: '学习计划' },
       { path: '/plan/weak-points', label: '薄弱点清单' },
+      { path: '/classes', label: '班级作业' },
+      { path: '/assignments', label: '我的作业' },
       { path: '/teacher', label: '教师工作台' },
       { path: '/grading', label: '教师批改' },
       { path: '/settings/ai', label: 'AI 设置' },

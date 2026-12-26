@@ -119,6 +119,24 @@ const router = createRouter({
       meta: { title: '教师批改', requiresAuth: true },
     },
     {
+      path: '/classes',
+      name: 'classes',
+      component: () => import('../views/ClassesView.vue'),
+      meta: { title: '班级作业', requiresAuth: true },
+    },
+    {
+      path: '/classes/:id(\\d+)',
+      name: 'class-detail',
+      component: () => import('../views/ClassDetailView.vue'),
+      meta: { title: '班级详情', requiresAuth: true },
+    },
+    {
+      path: '/assignments',
+      name: 'assignments',
+      component: () => import('../views/AssignmentsView.vue'),
+      meta: { title: '我的作业', requiresAuth: true },
+    },
+    {
       path: '/plan',
       name: 'plan',
       component: () => import('../views/PlanView.vue'),

@@ -7,10 +7,15 @@ import type {
   AnswerSheetSpec,
   AssembleDraft,
   AssembleRequest,
+  AssignmentDetail,
+  AssignmentItem,
+  AssignmentSubmissionItem,
   AuditItem,
   AuditQueueItem,
   AuthResponse,
   AuthUser,
+  ClassDetail,
+  ClassSummary,
   Dictionaries,
   ExamRecord,
   ExamResult,
@@ -231,4 +236,29 @@ export const api = {
 
   gradeAnswer: (answerId: number, payload: { score: number; comment?: string | null }) =>
     http.post<GradeResult>(`/grading/${answerId}`, payload).then((r) => r.data),
+
+  // 班级作业：建班、邀请码加入、按试卷布置作业、完成标记与提交名单
+  getClasses: () => http.get<ClassSummary[]>('/classes').then((r) => r.data),
+
+  createClass: (payload: { name: string; description?: string | null }) =>
+    http.post<ClassSummary>('/classes', payload).then((r) => r.data),
+
+  getClassDetail: (id: number) =>
+    http.get<ClassDetail>(`/classes/${id}`).then((r) => r.data),
+
+  joinClass: (inviteCode: string) =>
+    http.post<ClassSummary>('/classes/join', { invite_code: inviteCode }).then((r) => r.data),
+
+  createAssignment: (
+    classId: number,
+    payload: { paper_id: number; title?: string | null; due_at?: string | null },
+  ) => http.post<AssignmentItem>(`/classes/${classId}/assignments`, payload).then((r) => r.data),
+
+  getAssignments: () => http.get<AssignmentItem[]>('/assignments').then((r) => r.data),
+
+  getAssignmentDetail: (id: number) =>
+    http.get<AssignmentDetail>(`/assignments/${id}`).then((r) => r.data),
+
+  submitAssignment: (id: number, payload: { note?: string | null; duration?: number | null }) =>
+    http.post<AssignmentSubmissionItem>(`/assignments/${id}/submit`, payload).then((r) => r.data),
 }
