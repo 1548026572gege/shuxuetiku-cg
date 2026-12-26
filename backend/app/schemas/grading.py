@@ -21,6 +21,8 @@ class PendingGradeItem(BaseModel):
     user_answer: str | None = None
     student_name: str
     created_at: datetime
+    # 学生上传的作答图片（看图给分），无图时为空数组
+    image_urls: list[str] = []
     # 该题最新一条 AI 批改建议（content_audit 中 source="ai" 的 output），没有则为 None
     ai_suggestion: str | None = None
     ai_score: float | None = None
@@ -61,6 +63,8 @@ class GradeHistoryItem(BaseModel):
     comment: str | None = None
     grader_name: str
     reviewed_at: datetime
+    # 该次作答的图片，无图时为空数组
+    image_urls: list[str] = []
 
 
 class GradeSummary(BaseModel):
@@ -83,3 +87,5 @@ class MyGradeItem(BaseModel):
     comment: str | None = None
     grader_name: str
     reviewed_at: datetime
+    # 本次作答上传的图片，无图时为空数组
+    image_urls: list[str] = []

@@ -85,7 +85,12 @@ export const api = {
     is_correct?: boolean | null
     duration?: number
     mode?: string
+    image_urls?: string[]
   }) => http.post<AnswerResult>('/answers', payload).then((r) => r.data),
+
+  // 解答题作答图片：前端压成 JPEG dataURL 后提交，后端解码落盘并返回站内 URL
+  uploadAnswerImage: (dataUrl: string) =>
+    http.post<{ url: string }>('/uploads/answer-image', { data_url: dataUrl }).then((r) => r.data),
 
   getHome: () => http.get<HomeOverview>('/home').then((r) => r.data),
 

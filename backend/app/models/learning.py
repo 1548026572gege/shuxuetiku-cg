@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     Date,
     DateTime,
@@ -49,6 +50,8 @@ class UserAnswer(Base):
     comment: Mapped[str | None] = mapped_column(Text)
     grader_id: Mapped[int | None] = mapped_column(ForeignKey("user.id", ondelete="SET NULL"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # 解答题作答图片（前端压缩后上传，存相对 URL，最多 3 张）
+    image_urls: Mapped[list | None] = mapped_column(JSON)
 
     question: Mapped[Question] = relationship()
 

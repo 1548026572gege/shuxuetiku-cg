@@ -37,6 +37,10 @@ _QUESTION_LOADS = (
     selectinload(WrongQuestion.question).selectinload(Question.tags),
 )
 
+# 解答题作答图片：最多 3 张，且必须是上传接口返回的站内 URL
+MAX_ANSWER_IMAGES = 3
+UPLOAD_URL_PREFIX = "/static/uploads/"
+
 
 def _wrong_out(record: WrongQuestion) -> WrongQuestionOut:
     out = WrongQuestionOut.model_validate(record)
@@ -272,6 +276,13 @@ def create_answer(
     if question is None:
         raise HTTPException(status_code=404, detail="题目不存在")
 
+    image_urls = payload.image_urls or []
+    if len(image_urls) > MAX_ANSWER_IMAGES:
+        raise HTTPException(status_code=400, detail="作答图片最多 3 张")
+    for url in image_urls:
+        if not url.startswith(UPLOAD_URL_PREFIX):
+            raise HTTPException(status_code=400, detail="作答图片地址无效，请重新上传")
+
     record, final, auto_collected, wrong = submit_answer(
         db,
         user_id,
@@ -280,6 +291,7 @@ def create_answer(
         self_assessment=payload.is_correct,
         mode=payload.mode,
         duration=payload.duration,
+        image_urls=image_urls,
     )
     db.commit()
     db.refresh(record)

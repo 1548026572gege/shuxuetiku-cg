@@ -86,6 +86,8 @@ async function load(id: number) {
   selected.value = []
   fillAnswer.value = ''
   solveAnswer.value = ''
+  answerImages.value = []
+  imageError.value = ''
   aiResult.value = null
   aiError.value = ''
   aiAnalysis.value = ''
@@ -230,11 +232,92 @@ async function restoreTo(version: QuestionVersionItem) {
   }
 }
 
-// 解答题：作答文本 + AI 批改
+// 解答题：作答文本 + 作答图片 + AI 批改
 const solveAnswer = ref('')
 const aiBusy = ref(false)
 const aiResult = ref<AiGradeResult | null>(null)
 const aiError = ref('')
+
+// 作答图片：前端压缩成 JPEG dataURL 后上传换 URL，随作答一起提交（最多 3 张）
+const MAX_ANSWER_IMAGES = 3
+const MAX_IMAGE_EDGE = 1600
+const IMAGE_QUALITY = 0.8
+const answerImages = ref<string[]>([])
+const imageBusy = ref(false)
+const imageError = ref('')
+const imageInput = ref<HTMLInputElement | null>(null)
+
+function pickImage() {
+  if (!auth.isLoggedIn) {
+    notice.value = '请先登录后再上传作答图片'
+    return
+  }
+  imageInput.value?.click()
+}
+
+// 用 canvas 把图片压成长边 ≤1600px、质量 0.8 的 JPEG dataURL
+function compressImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('读取图片失败'))
+    reader.onload = () => {
+      const image = new Image()
+      image.onerror = () => reject(new Error('图片解码失败，请换一张'))
+      image.onload = () => {
+        const scale = Math.min(1, MAX_IMAGE_EDGE / Math.max(image.width, image.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(image.width * scale))
+        canvas.height = Math.max(1, Math.round(image.height * scale))
+        const context = canvas.getContext('2d')
+        if (context === null) {
+          reject(new Error('当前浏览器不支持图片压缩'))
+          return
+        }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL('image/jpeg', IMAGE_QUALITY))
+      }
+      image.src = String(reader.result)
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+async function onImagePicked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  // 清空后同一张图也能再次选择
+  input.value = ''
+  if (!files.length) return
+  const remain = MAX_ANSWER_IMAGES - answerImages.value.length
+  if (remain <= 0) {
+    imageError.value = `最多上传 ${MAX_ANSWER_IMAGES} 张作答图片`
+    return
+  }
+  imageError.value = ''
+  imageBusy.value = true
+  try {
+    for (const file of files.slice(0, remain)) {
+      const dataUrl = await compressImage(file)
+      const uploaded = await api.uploadAnswerImage(dataUrl)
+      answerImages.value = [...answerImages.value, uploaded.url]
+    }
+    if (files.length > remain) {
+      imageError.value = `最多 ${MAX_ANSWER_IMAGES} 张，已忽略多余的 ${files.length - remain} 张`
+    }
+  } catch (err) {
+    imageError.value = (err as Error).message
+  } finally {
+    imageBusy.value = false
+  }
+}
+
+function removeAnswerImage(url: string) {
+  answerImages.value = answerImages.value.filter((item) => item !== url)
+}
+
+function openImage(url: string) {
+  window.open(url, '_blank', 'noopener')
+}
 
 async function runAiGrade() {
   const current = question.value
@@ -333,6 +416,7 @@ async function submitAnswer(selfAssessment?: boolean) {
       is_correct: selfAssessment ?? null,
       duration: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
       mode: reviewMode.value ? 'review' : 'practice',
+      image_urls: answerImages.value,
     })
     revealed.value = true
     if (result.value.auto_collected) question.value.in_wrong_book = true
@@ -485,6 +569,43 @@ watch(
               rows="4"
               placeholder="写下解答过程，支持 LaTeX，如 $x=\frac{1}{2}$；留空则按「学生未填写」批改"
             />
+            <div v-if="isSolveQuestion" class="answer-images">
+              <div class="row wrap gap-8">
+                <button
+                  class="btn btn-sm"
+                  type="button"
+                  :disabled="imageBusy || answerImages.length >= MAX_ANSWER_IMAGES"
+                  @click="pickImage"
+                >
+                  {{ imageBusy ? '上传中…' : '上传作答图片' }}
+                </button>
+                <span class="muted small">
+                  拍照或截图，最多 {{ MAX_ANSWER_IMAGES }} 张（自动压缩后上传，教师批改时可看图给分）
+                </span>
+              </div>
+              <input
+                ref="imageInput"
+                class="image-input"
+                type="file"
+                accept="image/*"
+                multiple
+                @change="onImagePicked"
+              />
+              <ul v-if="answerImages.length" class="answer-image-list">
+                <li v-for="(url, index) in answerImages" :key="url" class="answer-image-item">
+                  <img
+                    :src="url"
+                    :alt="`作答图片 ${index + 1}`"
+                    loading="lazy"
+                    @click="openImage(url)"
+                  />
+                  <button class="image-remove" type="button" title="删除" @click="removeAnswerImage(url)">
+                    ×
+                  </button>
+                </li>
+              </ul>
+              <p v-if="imageError" class="ai-error small">{{ imageError }}</p>
+            </div>
             <div class="row wrap gap-8 solve-actions">
               <span class="muted small">主观题不自动判分，对照答案后可自评：</span>
               <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(true)">我答对了</button>
@@ -598,6 +719,14 @@ watch(
         </div>
         <p v-if="myGrade.comment" class="teacher-comment"><MathText :text="myGrade.comment" /></p>
         <p v-else class="muted small">教师未填写评语</p>
+        <div v-if="myGrade.image_urls?.length" class="answer-images">
+          <span class="muted small">本次作答上传的图片</span>
+          <ul class="answer-image-list">
+            <li v-for="(url, index) in myGrade.image_urls" :key="url" class="answer-image-item">
+              <img :src="url" :alt="`作答图片 ${index + 1}`" loading="lazy" @click="openImage(url)" />
+            </li>
+          </ul>
+        </div>
       </section>
 
       <transition name="fade">
@@ -913,6 +1042,63 @@ watch(
 
 .solve-actions {
   width: 100%;
+}
+
+.answer-images {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.image-input {
+  display: none;
+}
+
+.answer-image-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.answer-image-item {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.answer-image-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  cursor: zoom-in;
+  display: block;
+}
+
+.image-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.image-remove:hover {
+  background: rgba(0, 0, 0, 0.75);
 }
 
 .ai-panel {

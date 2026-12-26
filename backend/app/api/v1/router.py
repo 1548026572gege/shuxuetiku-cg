@@ -17,6 +17,7 @@ from app.api.v1.endpoints import (
     questions,
     stats,
     topics,
+    uploads,
 )
 
 api_router = APIRouter()
@@ -39,3 +40,4 @@ api_router.include_router(ai.router, tags=["AI 批改"])
 api_router.include_router(grading.router, tags=["教师批改"])
 api_router.include_router(classroom.router, tags=["班级作业"])
 api_router.include_router(importer.router, tags=["在线导入"])
+api_router.include_router(uploads.router, tags=["上传"])

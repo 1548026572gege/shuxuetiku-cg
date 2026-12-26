@@ -47,6 +47,11 @@ def run_migrations() -> None:
                 )
             if "reviewed_at" not in columns:
                 conn.execute(text("ALTER TABLE user_answer ADD COLUMN reviewed_at DATETIME"))
+            # 解答题作答图片：前端压缩后的图片 URL 列表（默认空数组）
+            if "image_urls" not in columns:
+                conn.execute(
+                    text("ALTER TABLE user_answer ADD COLUMN image_urls JSON DEFAULT '[]'")
+                )
 
         if "question" in tables:
             columns = {column["name"] for column in inspector.get_columns("question")}

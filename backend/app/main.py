@@ -58,6 +58,11 @@ figures_dir = BASE_DIR / "app" / "static" / "figures"
 figures_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/static/figures", StaticFiles(directory=str(figures_dir)), name="figures")
 
+# 学生上传的作答图片（压缩后的 JPEG，目录不入 Git）
+uploads_dir = BASE_DIR / "app" / "static" / "uploads"
+uploads_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/static/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
+
 
 @app.get("/api/health", tags=["系统"], summary="健康检查")
 def health() -> dict:

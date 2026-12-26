@@ -173,6 +173,10 @@ function formatTime(value: string): string {
   return value.replace('T', ' ').slice(0, 16)
 }
 
+function openImage(url: string) {
+  window.open(url, '_blank', 'noopener')
+}
+
 // 得分率按 0—1 返回，展示时换算成百分比
 function rateText(rate: number | null | undefined): string {
   if (rate === null || rate === undefined) return '—'
@@ -290,6 +294,16 @@ onMounted(async () => {
               <h3 class="mini-title">学生作答</h3>
               <p v-if="item.user_answer" class="answer-text"><MathText :text="item.user_answer" /></p>
               <p v-else class="muted small">学生未填写作答内容</p>
+              <ul v-if="item.image_urls.length" class="answer-thumbs">
+                <li v-for="(url, index) in item.image_urls" :key="url">
+                  <img
+                    :src="url"
+                    :alt="`作答图片 ${index + 1}`"
+                    loading="lazy"
+                    @click="openImage(url)"
+                  />
+                </li>
+              </ul>
             </section>
 
             <section class="ref-block">
@@ -384,6 +398,7 @@ onMounted(async () => {
                 <th>题号</th>
                 <th>学生</th>
                 <th>得分 / 满分</th>
+                <th>作答图片</th>
                 <th>评语</th>
                 <th>批改人</th>
                 <th>批改时间</th>
@@ -397,6 +412,19 @@ onMounted(async () => {
                 <td>{{ item.student_name }}</td>
                 <td class="score-cell">
                   <strong>{{ item.score }}</strong> / {{ item.max_score }}
+                </td>
+                <td>
+                  <ul v-if="item.image_urls.length" class="answer-thumbs">
+                    <li v-for="(url, index) in item.image_urls" :key="url">
+                      <img
+                        :src="url"
+                        :alt="`作答图片 ${index + 1}`"
+                        loading="lazy"
+                        @click="openImage(url)"
+                      />
+                    </li>
+                  </ul>
+                  <span v-else class="muted">—</span>
                 </td>
                 <td class="comment-cell">{{ item.comment || '—' }}</td>
                 <td>{{ item.grader_name }}</td>
@@ -600,6 +628,33 @@ onMounted(async () => {
   line-height: 1.8;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* 学生上传的作答图片：缩略图，点击新窗口看原图 */
+.answer-thumbs {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.answer-thumbs li {
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.answer-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
 }
 
 .ai-toggle {

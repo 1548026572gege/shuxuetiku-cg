@@ -144,6 +144,7 @@ def list_pending_grades(
             standard_answer=question.answer or "",
             analysis=question.analysis,
             figure_urls=figures.get(question.id, []),
+            image_urls=record.image_urls or [],
         )
         for record, student in rows
         for question in [record.question]
@@ -189,6 +190,7 @@ def list_graded_history(
             comment=record.comment,
             grader_name=_user_name(grader_row),
             reviewed_at=record.reviewed_at,
+            image_urls=record.image_urls or [],
         )
         for record, question, student_row, grader_row in rows
     ]
@@ -268,6 +270,7 @@ def my_grade(
         comment=record.comment,
         grader_name=_user_name(grader),
         reviewed_at=record.reviewed_at,
+        image_urls=record.image_urls or [],
     )
 
 

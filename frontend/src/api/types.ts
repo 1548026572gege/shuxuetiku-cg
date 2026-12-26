@@ -565,6 +565,8 @@ export interface PendingGradeItem {
   standard_answer: string
   analysis: string | null
   figure_urls: string[]
+  // 学生上传的作答图片（看图给分）
+  image_urls: string[]
 }
 
 export interface GradeResult {
@@ -588,6 +590,8 @@ export interface GradeHistoryItem {
   comment: string | null
   grader_name: string
   reviewed_at: string
+  // 该次作答的图片，无图时为空数组
+  image_urls: string[]
 }
 
 export interface GradeSummary {
@@ -607,6 +611,8 @@ export interface MyGradeItem {
   comment: string | null
   grader_name: string
   reviewed_at: string
+  // 本次作答上传的图片，无图时为空数组
+  image_urls: string[]
 }
 
 export interface ClassSummary {

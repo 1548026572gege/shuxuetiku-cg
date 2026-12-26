@@ -15,6 +15,8 @@ class AnswerCreate(BaseModel):
     is_correct: bool | None = None
     duration: int | None = None
     mode: str = "practice"
+    # 解答题作答图片（先上传换 URL，最多 3 张）
+    image_urls: list[str] | None = None
 
 
 class AnswerOut(ORMModel):

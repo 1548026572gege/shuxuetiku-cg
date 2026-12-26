@@ -42,11 +42,13 @@ def submit_answer(
     self_assessment: bool | None = None,
     mode: str = "practice",
     duration: int | None = None,
+    image_urls: list[str] | None = None,
 ) -> tuple[UserAnswer, bool | None, bool, WrongQuestion | None]:
     """写入一条作答记录。
 
     返回 (作答记录, 最终判定, 是否新收录/更新了错题, 错题记录)。最终判定为 None 表示未判分。
     `mode="review"` 时按 1/3/7/15 天规则推进或重置复习计划。
+    `image_urls` 为解答题作答图片的相对 URL 列表（无图存空数组）。
     只 flush 不 commit，事务由调用方统一提交。
     """
     judged = judge_answer(question.question_type, question.answer, answer)
@@ -59,6 +61,7 @@ def submit_answer(
         is_correct=bool(final),
         duration=duration,
         mode=mode,
+        image_urls=image_urls or [],
     )
     db.add(record)
 
