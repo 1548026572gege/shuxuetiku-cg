@@ -30,6 +30,45 @@ const form = reactive({
 
 const totalPages = computed(() => Math.max(1, Math.ceil(result.value.total / pageSize)))
 
+// 筛选方案保存在本地浏览器，跨页面/重启仍可复用
+interface FilterPreset {
+  id: number
+  name: string
+  query: Record<string, string>
+}
+
+const PRESET_KEY = 'shuxuetiku.filter-presets'
+const presets = ref<FilterPreset[]>(JSON.parse(localStorage.getItem(PRESET_KEY) ?? '[]'))
+
+function persistPresets() {
+  localStorage.setItem(PRESET_KEY, JSON.stringify(presets.value))
+}
+
+function savePreset() {
+  const query = { ...(route.query as Record<string, string>) }
+  delete query.page
+  if (!Object.keys(query).length) {
+    window.alert('请先设置筛选条件再保存')
+    return
+  }
+  const name = window.prompt('筛选方案名称', form.keyword || '未命名方案')
+  if (!name?.trim()) return
+  presets.value = [
+    ...presets.value.filter((preset) => preset.name !== name.trim()),
+    { id: Date.now(), name: name.trim(), query },
+  ]
+  persistPresets()
+}
+
+function applyPreset(preset: FilterPreset) {
+  router.replace({ query: { ...preset.query } })
+}
+
+function removePreset(id: number) {
+  presets.value = presets.value.filter((preset) => preset.id !== id)
+  persistPresets()
+}
+
 const visiblePages = computed(() => {
   const total = totalPages.value
   const current = page.value
@@ -163,7 +202,25 @@ onMounted(async () => {
       <aside class="filter-panel card">
         <div class="filter-head">
           <h2 class="filter-title">筛选条件</h2>
-          <button class="btn btn-sm btn-ghost" type="button" @click="resetFilters">重置</button>
+          <div class="row gap-8">
+            <button class="btn btn-sm btn-ghost" type="button" @click="savePreset">保存筛选</button>
+            <button class="btn btn-sm btn-ghost" type="button" @click="resetFilters">重置</button>
+          </div>
+        </div>
+
+        <div v-if="presets.length" class="filter-group">
+          <span class="field-label">我的筛选方案</span>
+          <div class="chip-row">
+            <span
+              v-for="preset in presets"
+              :key="preset.id"
+              class="chip chip-filter preset-chip"
+              @click="applyPreset(preset)"
+            >
+              {{ preset.name }}
+              <button class="preset-del" type="button" title="删除方案" @click.stop="removePreset(preset.id)">×</button>
+            </span>
+          </div>
         </div>
 
         <div class="filter-group">
@@ -258,7 +315,12 @@ onMounted(async () => {
 
         <template v-else-if="result.items.length">
           <div class="result-list">
-            <QuestionCard v-for="question in result.items" :key="question.id" :question="question" />
+            <QuestionCard
+              v-for="question in result.items"
+              :key="question.id"
+              :question="question"
+              :keyword="form.keyword"
+            />
           </div>
 
           <nav class="pager" v-if="totalPages > 1">
@@ -407,5 +469,21 @@ onMounted(async () => {
     width: 100%;
     order: 3;
   }
+}
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.preset-del {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0;
+  line-height: 1;
 }
 </style>

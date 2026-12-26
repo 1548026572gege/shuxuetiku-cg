@@ -18,6 +18,7 @@ from app.schemas.question import (
     RelatedQuestion,
 )
 from app.services.knowledge import get_descendant_ids
+from app.services.text_search import search_question_ids
 
 router = APIRouter()
 
@@ -45,15 +46,20 @@ def _apply_filters(
 ) -> Select[Any]:
     conditions = [Question.status == 2]
     if keyword:
-        like = f"%{keyword.strip()}%"
-        conditions.append(
-            or_(
-                Question.stem.like(like),
-                Question.answer.like(like),
-                Question.analysis.like(like),
-                Question.code.like(like),
+        # 优先走 FTS5 全文索引（中文二元组）；索引缺失或零命中时回退 LIKE
+        fts_ids = search_question_ids(db, keyword)
+        if fts_ids:
+            conditions.append(Question.id.in_(fts_ids))
+        else:
+            like = f"%{keyword.strip()}%"
+            conditions.append(
+                or_(
+                    Question.stem.like(like),
+                    Question.answer.like(like),
+                    Question.analysis.like(like),
+                    Question.code.like(like),
+                )
             )
-        )
     if year is not None:
         conditions.append(Question.year == year)
     if year_from is not None:

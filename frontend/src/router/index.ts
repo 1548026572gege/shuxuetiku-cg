@@ -89,6 +89,12 @@ const router = createRouter({
       meta: { title: '母题变式' },
     },
     {
+      path: '/favorites',
+      name: 'favorites',
+      component: () => import('../views/FavoritesView.vue'),
+      meta: { title: '我的收藏', requiresAuth: true },
+    },
+    {
       path: '/wrong',
       name: 'wrong',
       component: () => import('../views/WrongBookView.vue'),

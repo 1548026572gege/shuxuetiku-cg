@@ -3,7 +3,21 @@ import { computed } from 'vue'
 import MathText from './MathText.vue'
 import type { QuestionBrief } from '../api/types'
 
-const props = defineProps<{ question: QuestionBrief }>()
+const props = defineProps<{ question: QuestionBrief; keyword?: string }>()
+
+// 搜索关键词高亮：仅对不含 LaTeX 的纯文本题干预处理，含公式时仍走 KaTeX 渲染
+const highlightHtml = computed(() => {
+  const keyword = props.keyword?.trim()
+  const text = props.question.stem
+  if (!keyword || text.includes('$') || text.includes('\\')) return ''
+  if (!text.toLowerCase().includes(keyword.toLowerCase())) return ''
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+  const pattern = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+  return escaped.replace(pattern, (match) => `<mark>${match}</mark>`)
+})
 
 const originClass = computed(() => {
   switch (props.question.origin) {
@@ -30,7 +44,8 @@ const originClass = computed(() => {
       <span class="muted small q-source">{{ question.source_label }}</span>
     </div>
 
-    <div class="q-stem">
+    <div v-if="highlightHtml" class="q-stem" v-html="highlightHtml"></div>
+    <div v-else class="q-stem">
       <MathText :text="question.stem" />
     </div>
 
@@ -83,6 +98,12 @@ const originClass = computed(() => {
   line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.q-stem :deep(mark) {
+  background: #ffe9a8;
+  border-radius: 2px;
+  padding: 0 1px;
 }
 
 .q-foot {

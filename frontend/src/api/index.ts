@@ -118,6 +118,9 @@ export const api = {
   addFavorite: (questionId: number, note?: string) =>
     http.post<FavoriteItem>('/favorites', { question_id: questionId, note }).then((r) => r.data),
 
+  updateFavorite: (id: number, note: string) =>
+    http.patch<FavoriteItem>(`/favorites/${id}`, { note }).then((r) => r.data),
+
   removeFavorite: (id: number) => http.delete(`/favorites/${id}`).then((r) => r.data),
 
   getStats: () => http.get<StatsOverview>('/stats/overview').then((r) => r.data),
