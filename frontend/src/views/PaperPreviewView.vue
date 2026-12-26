@@ -30,6 +30,13 @@ const practiceLink = computed(() => {
   return `/questions?${params.toString()}`
 })
 
+const examLink = computed(() => {
+  const params = new URLSearchParams()
+  if (year.value) params.set('year', String(year.value))
+  if (paperName.value) params.set('paper', paperName.value)
+  return `/exams/run?${params.toString()}`
+})
+
 function numberOffset(sectionIndex: number): number {
   if (!paper.value) return 0
   return paper.value.sections
@@ -103,6 +110,7 @@ watch(() => [route.query.year, route.query.paper], load)
       </div>
       <span class="spacer" />
       <RouterLink v-if="year" class="btn btn-sm" :to="practiceLink">逐题练习</RouterLink>
+      <RouterLink v-if="year" class="btn btn-sm" :to="examLink">限时模拟</RouterLink>
       <button class="btn btn-sm btn-primary" @click="printPaper">打印 / 另存为 PDF</button>
     </div>
 

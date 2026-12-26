@@ -65,6 +65,18 @@ const router = createRouter({
       meta: { title: '整卷预览' },
     },
     {
+      path: '/exams/run',
+      name: 'exam-run',
+      component: () => import('../views/ExamView.vue'),
+      meta: { title: '限时模拟', requiresAuth: true },
+    },
+    {
+      path: '/exams',
+      name: 'exam-records',
+      component: () => import('../views/ExamRecordsView.vue'),
+      meta: { title: '模拟成绩', requiresAuth: true },
+    },
+    {
       path: '/models',
       name: 'models',
       component: () => import('../views/ModelsView.vue'),

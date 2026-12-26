@@ -22,6 +22,7 @@ from app.schemas.learning import (
     WrongQuestionOut,
     WrongQuestionUpdate,
 )
+from app.services.answers import submit_answer
 from app.services.judge import judge_answer
 from app.services.knowledge import get_descendant_ids
 
@@ -227,40 +228,20 @@ def create_answer(
     if question is None:
         raise HTTPException(status_code=404, detail="题目不存在")
 
-    judged = judge_answer(question.question_type, question.answer, payload.answer)
-    # 能自动判定的以服务端为准；主观题等无法判定的采用学生自评
-    final = judged if judged is not None else payload.is_correct
-    record = UserAnswer(
-        user_id=user_id,
-        question_id=payload.question_id,
-        answer=payload.answer,
-        is_correct=bool(final),
-        duration=payload.duration,
+    record, final, auto_collected = submit_answer(
+        db,
+        user_id,
+        question,
+        payload.answer,
+        self_assessment=payload.is_correct,
         mode=payload.mode,
+        duration=payload.duration,
     )
-    db.add(record)
-
-    auto_collected = False
-    if final is not None:
-        wrong = db.execute(
-            select(WrongQuestion).where(
-                WrongQuestion.user_id == user_id, WrongQuestion.question_id == payload.question_id
-            )
-        ).scalars().first()
-        if final is False:
-            if wrong is None:
-                wrong = WrongQuestion(user_id=user_id, question_id=question.id, reason="自动收录")
-                db.add(wrong)
-            wrong.last_answered_at = datetime.now()
-            auto_collected = True
-        elif wrong is not None:
-            wrong.last_answered_at = datetime.now()
-
     db.commit()
     db.refresh(record)
     result = AnswerOut.model_validate(record)
     result.is_correct = final
-    result.auto_judged = judged is not None
+    result.auto_judged = judge_answer(question.question_type, question.answer, payload.answer) is not None
     result.auto_collected = auto_collected
     return result
 

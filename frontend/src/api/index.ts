@@ -6,6 +6,8 @@ import type {
   AuthResponse,
   AuthUser,
   Dictionaries,
+  ExamRecord,
+  ExamResult,
   FavoriteItem,
   HomeOverview,
   KPNode,
@@ -81,6 +83,15 @@ export const api = {
     http
       .get<RealPaperDetail>('/papers/real', { params: { year, paper: paper ?? undefined } })
       .then((r) => r.data),
+
+  submitExam: (payload: {
+    year: number
+    paper: string
+    duration: number
+    answers: { question_id: number; answer: string | null }[]
+  }) => http.post<ExamResult>('/exams/submit', payload).then((r) => r.data),
+
+  listExamRecords: () => http.get<ExamRecord[]>('/exams/records').then((r) => r.data),
 
   getDictionaries: () => http.get<Dictionaries>('/meta/dictionaries').then((r) => r.data),
 

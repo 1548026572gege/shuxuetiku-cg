@@ -326,3 +326,36 @@ export interface RealPaperDetail {
   total_score: number
   sections: RealPaperSection[]
 }
+
+export interface ExamResultItem {
+  question_id: number
+  code: string
+  question_type: number
+  is_correct: boolean | null
+  user_answer: string | null
+  standard_answer: string | null
+  score: number
+  earned: number
+}
+
+export interface ExamResult {
+  record_id: number
+  score: number
+  total_score: number
+  correct_count: number
+  objective_count: number
+  subjective_count: number
+  wrong_collected: number
+  duration: number
+  results: ExamResultItem[]
+}
+
+export interface ExamRecord {
+  id: number
+  year: number | null
+  paper: string | null
+  score: number | null
+  total_score: number | null
+  duration: number | null
+  created_at: string
+}

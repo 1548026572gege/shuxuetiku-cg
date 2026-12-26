@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     auth,
+    exams,
     home,
     knowledge,
     learning,
@@ -27,3 +28,4 @@ api_router.include_router(learning.favorite_router, prefix="/favorites", tags=["
 api_router.include_router(learning.answer_router, prefix="/answers", tags=["作答记录"])
 api_router.include_router(learning.plan_router, prefix="/study-plans", tags=["学习计划"])
 api_router.include_router(stats.router, prefix="/stats", tags=["学习统计"])
+api_router.include_router(exams.router, prefix="/exams", tags=["整卷模拟"])

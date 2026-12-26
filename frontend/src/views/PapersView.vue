@@ -34,6 +34,10 @@ function practiceLink(paper: PaperGroup): string {
   return `/questions?year=${paper.year}&paper=${encodeURIComponent(paper.paper ?? '')}`
 }
 
+function examLink(paper: PaperGroup): string {
+  return `/exams/run?year=${paper.year}&paper=${encodeURIComponent(paper.paper ?? '')}`
+}
+
 onMounted(async () => {
   try {
     const [paperData, myPaperData] = await Promise.all([api.getPapers(), api.listPapers()])
@@ -54,7 +58,10 @@ onMounted(async () => {
         <h1 class="page-title">真题卷库</h1>
         <p class="page-subtitle">按年份与卷别还原真实试卷结构；也可按考点与难度智能组卷并导出 PDF</p>
       </div>
-      <RouterLink class="btn btn-primary" to="/papers/assemble">智能组卷 / 导出试卷</RouterLink>
+      <div class="row gap-8">
+        <RouterLink class="btn" to="/exams">模拟成绩</RouterLink>
+        <RouterLink class="btn btn-primary" to="/papers/assemble">智能组卷 / 导出试卷</RouterLink>
+      </div>
     </div>
 
     <p v-if="error" class="empty">加载失败：{{ error }}</p>
@@ -109,6 +116,7 @@ onMounted(async () => {
                 </p>
                 <div class="paper-links">
                   <RouterLink class="paper-action" :to="previewLink(paper)">整卷预览 →</RouterLink>
+                  <RouterLink class="paper-action" :to="examLink(paper)">限时模拟</RouterLink>
                   <RouterLink class="paper-sub-action" :to="practiceLink(paper)">逐题练习</RouterLink>
                 </div>
               </div>
