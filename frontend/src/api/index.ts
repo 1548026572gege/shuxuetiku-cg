@@ -1,5 +1,8 @@
 import { http } from './client'
 import type {
+  AiGradeResult,
+  AiProvider,
+  AiSetting,
   AnswerResult,
   AnswerSheetSpec,
   AssembleDraft,
@@ -187,4 +190,23 @@ export const api = {
 
   removePaperItem: (paperId: number, itemId: number) =>
     http.delete<PaperDetail>(`/papers/custom/${paperId}/items/${itemId}`).then((r) => r.data),
+
+  getAiProviders: () => http.get<AiProvider[]>('/ai/providers').then((r) => r.data),
+
+  getAiSetting: () => http.get<AiSetting>('/ai/settings').then((r) => r.data),
+
+  saveAiSetting: (payload: {
+    provider: string
+    api_key?: string
+    model: string
+    base_url: string
+    enabled: boolean
+  }) => http.put<AiSetting>('/ai/settings', payload).then((r) => r.data),
+
+  // 测试连接会真的发一次模型请求，放宽超时
+  testAiSetting: () =>
+    http.post<{ ok: boolean; message: string }>('/ai/settings/test', null, { timeout: 30000 }).then((r) => r.data),
+
+  aiGrade: (payload: { question_id: number; answer: string; max_score?: number | null }) =>
+    http.post<AiGradeResult>('/ai/grade', payload, { timeout: 120000 }).then((r) => r.data),
 }

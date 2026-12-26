@@ -1,3 +1,4 @@
+from app.models.ai import UserAiSetting
 from app.models.content import ContentAudit, QuestionVersion
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, PaperRecord, StudyPlan, User, UserAnswer, WrongQuestion
@@ -20,4 +21,5 @@ __all__ = [
     "PaperItem",
     "ContentAudit",
     "QuestionVersion",
+    "UserAiSetting",
 ]

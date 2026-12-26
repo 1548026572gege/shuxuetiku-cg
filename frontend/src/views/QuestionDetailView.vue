@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
-import type { AnswerResult, AuditItem, QuestionDetail, QuestionVersionItem } from '../api/types'
+import type { AiGradeResult, AnswerResult, AuditItem, QuestionDetail, QuestionVersionItem } from '../api/types'
 import MathText from '../components/MathText.vue'
 import GeometryBoard from '../components/GeometryBoard.vue'
 import { useAuthStore } from '../stores/auth'
@@ -75,6 +75,9 @@ async function load(id: number) {
   notice.value = ''
   selected.value = []
   fillAnswer.value = ''
+  solveAnswer.value = ''
+  aiResult.value = null
+  aiError.value = ''
   result.value = null
   startedAt = Date.now()
   try {
@@ -192,6 +195,37 @@ async function restoreTo(version: QuestionVersionItem) {
     notice.value = (err as Error).message
   } finally {
     versionBusy.value = false
+  }
+}
+
+// 解答题：作答文本 + AI 批改
+const solveAnswer = ref('')
+const aiBusy = ref(false)
+const aiResult = ref<AiGradeResult | null>(null)
+const aiError = ref('')
+
+async function runAiGrade() {
+  const current = question.value
+  if (!current || aiBusy.value) return
+  if (!auth.isLoggedIn) {
+    notice.value = '请先登录后再使用 AI 批改'
+    return
+  }
+  aiBusy.value = true
+  aiError.value = ''
+  aiResult.value = null
+  try {
+    aiResult.value = await api.aiGrade({
+      question_id: current.id,
+      answer: solveAnswer.value.trim() || '学生未填写',
+      max_score: current.score,
+    })
+    // 批改结果写入内容审核队列，刷新记录
+    await loadHistory(current.id)
+  } catch (err) {
+    aiError.value = (err as Error).message
+  } finally {
+    aiBusy.value = false
   }
 }
 
@@ -362,9 +396,20 @@ watch(
             </button>
           </template>
           <template v-else>
-            <span class="muted small">主观题不自动判分，对照答案后可自评：</span>
-            <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(true)">我答对了</button>
-            <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(false)">我答错了</button>
+            <textarea
+              v-model="solveAnswer"
+              class="solve-input"
+              rows="4"
+              placeholder="写下解答过程，支持 LaTeX，如 $x=\frac{1}{2}$；留空则按「学生未填写」批改"
+            />
+            <div class="row wrap gap-8 solve-actions">
+              <span class="muted small">主观题不自动判分，对照答案后可自评：</span>
+              <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(true)">我答对了</button>
+              <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(false)">我答错了</button>
+              <button class="btn btn-primary" type="button" :disabled="aiBusy" @click="runAiGrade">
+                {{ aiBusy ? 'AI 批改中…' : 'AI 批改' }}
+              </button>
+            </div>
           </template>
           <span v-if="!auth.isLoggedIn" class="muted small">
             <RouterLink to="/login">登录</RouterLink>后作答将自动判分并收录错题
@@ -377,6 +422,40 @@ watch(
         >
           {{ resultText }}
         </div>
+
+        <section v-if="aiResult || aiError" class="ai-panel card card-pad">
+          <h2 class="block-title"><span class="block-index">AI</span>AI 批改结果</h2>
+          <p v-if="aiError" class="ai-error small">
+            {{ aiError }} · <RouterLink to="/settings/ai">去 AI 设置</RouterLink>
+          </p>
+          <template v-else-if="aiResult">
+            <p class="ai-score">
+              得分 <strong>{{ aiResult.score ?? '待人工判定' }}</strong>
+              <span class="muted small">/ {{ aiResult.max_score }} 分</span>
+            </p>
+            <div v-if="aiResult.points.length" class="ai-block">
+              <h3 class="mini-title">得分点</h3>
+              <ul>
+                <li v-for="point in aiResult.points" :key="point"><MathText :text="point" /></li>
+              </ul>
+            </div>
+            <div v-if="aiResult.mistakes.length" class="ai-block">
+              <h3 class="mini-title">失分原因</h3>
+              <ul>
+                <li v-for="mistake in aiResult.mistakes" :key="mistake"><MathText :text="mistake" /></li>
+              </ul>
+            </div>
+            <div v-if="aiResult.suggestion" class="ai-block">
+              <h3 class="mini-title">改进建议</h3>
+              <p class="body-text"><MathText :text="aiResult.suggestion" /></p>
+            </div>
+            <div v-if="aiResult.analysis" class="ai-block">
+              <h3 class="mini-title">分步点评</h3>
+              <p class="body-text"><MathText :text="aiResult.analysis" /></p>
+            </div>
+            <p class="muted small">AI 批改仅供参考，结果已进入内容审核队列，教师复核后才入库。</p>
+          </template>
+        </section>
 
         <div class="action-bar">
           <button class="btn btn-primary" type="button" @click="revealed = !revealed">
@@ -676,6 +755,56 @@ watch(
 .fill-input {
   flex: 1;
   min-width: 240px;
+}
+
+.solve-input {
+  width: 100%;
+  flex-basis: 100%;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.solve-actions {
+  width: 100%;
+}
+
+.ai-panel {
+  background: linear-gradient(150deg, #f6fafd 0%, #ffffff 70%);
+  border-color: #dde7f1;
+}
+
+.ai-score {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+
+.ai-score strong {
+  font-size: 22px;
+  color: var(--c-primary);
+}
+
+.ai-block {
+  margin-top: 10px;
+}
+
+.ai-block ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.8;
+  color: var(--c-ink-soft);
+}
+
+.ai-error {
+  color: #b23c26;
+}
+
+.ai-error a {
+  color: var(--c-primary);
+  text-decoration: underline;
 }
 
 .result-banner {

@@ -26,6 +26,7 @@ const nav = [
   { path: '/wrong', label: '错题本' },
   { path: '/favorites', label: '收藏' },
   { path: '/plan', label: '学习计划' },
+  { path: '/settings/ai', label: 'AI 设置' },
 ]
 
 function isActive(path: string): boolean {

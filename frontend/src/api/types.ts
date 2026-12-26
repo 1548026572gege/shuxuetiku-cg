@@ -457,3 +457,31 @@ export interface QuestionVersionItem {
   created_at: string
   snapshot: Record<string, unknown>
 }
+
+export interface AiProvider {
+  key: string
+  name: string
+  base_url: string
+  model: string
+  apply_url: string
+  docs_url: string
+  steps: string[]
+}
+
+export interface AiSetting {
+  provider: string
+  model: string
+  base_url: string
+  api_key: string
+  enabled: boolean
+  updated_at: string | null
+}
+
+export interface AiGradeResult {
+  score: number | null
+  max_score: number
+  points: string[]
+  mistakes: string[]
+  suggestion: string
+  analysis: string
+}

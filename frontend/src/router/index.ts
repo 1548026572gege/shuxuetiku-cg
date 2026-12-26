@@ -118,6 +118,12 @@ const router = createRouter({
       component: () => import('../views/ReportView.vue'),
       meta: { title: '学习报告', requiresAuth: true },
     },
+    {
+      path: '/settings/ai',
+      name: 'ai-settings',
+      component: () => import('../views/AiSettingsView.vue'),
+      meta: { title: 'AI 设置' },
+    },
     { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { title: '登录' } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue') },
   ],
