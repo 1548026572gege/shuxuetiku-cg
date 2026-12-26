@@ -32,6 +32,8 @@ class Question(Base):
     options: Mapped[list[dict] | None] = mapped_column(JSON)
     # 结构化几何图形（JSXGraph 数据规范，见 docs/部署文档 8.7）
     geometry: Mapped[dict | None] = mapped_column(JSON)
+    # 三维几何图形（Three.js 数据规范，见 docs/部署文档 8.10）
+    geometry3d: Mapped[dict | None] = mapped_column(JSON)
     answer: Mapped[str] = mapped_column(Text)
     analysis: Mapped[str | None] = mapped_column(Text)
     board_content: Mapped[str | None] = mapped_column(Text)

@@ -82,6 +82,8 @@ class QuestionDetail(QuestionBrief):
     figure_urls: list[str] = []
     # 结构化几何图形（JSXGraph），有才返回
     geometry: dict | None = None
+    # 三维几何图形（Three.js），按原始 JSON 原样返回
+    geometry3d: dict | None = None
     knowledge_points: list[KnowledgePointBrief] = []
     relations: list[RelatedQuestion] = []
     is_favorite: bool = False

@@ -207,6 +207,9 @@ def run_migrations() -> None:
             columns = {column["name"] for column in inspector.get_columns("question")}
             if "geometry" not in columns:
                 conn.execute(text("ALTER TABLE question ADD COLUMN geometry JSON"))
+            # 三维几何图形（Three.js 数据规范，见 docs/部署文档 8.10）
+            if "geometry3d" not in columns:
+                conn.execute(text("ALTER TABLE question ADD COLUMN geometry3d JSON"))
 
         if "wrong_question" in tables:
             columns = {column["name"] for column in inspector.get_columns("wrong_question")}

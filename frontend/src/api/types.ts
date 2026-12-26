@@ -1,4 +1,5 @@
 import type { GeometrySpec } from '../components/geometry-spec'
+import type { Geometry3DSpec } from '../components/geometry3d-spec'
 
 export interface TagItem {
   id: number
@@ -88,6 +89,7 @@ export interface QuestionDetail extends QuestionBrief {
   source: string | null
   figure_urls: string[]
   geometry: GeometrySpec | null
+  geometry3d: Geometry3DSpec | null
   knowledge_points: KnowledgePointBrief[]
   relations: RelatedQuestion[]
   is_favorite: boolean

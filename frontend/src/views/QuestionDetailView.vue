@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
 import type {
@@ -14,6 +14,9 @@ import type {
 import MathText from '../components/MathText.vue'
 import GeometryBoard from '../components/GeometryBoard.vue'
 import { useAuthStore } from '../stores/auth'
+
+// three 体积较大，三维画板按需加载，进题详情时才拉取
+const Geometry3DBoard = defineAsyncComponent(() => import('../components/Geometry3DBoard.vue'))
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -513,6 +516,11 @@ watch(
         <div v-if="question.geometry" class="geometry-block">
           <div class="geometry-caption muted small">可交互图形（JSXGraph，支持拖动与联动）</div>
           <GeometryBoard :spec="question.geometry" />
+        </div>
+
+        <div v-if="question.geometry3d" class="geometry-block">
+          <div class="geometry-caption muted small">三维图形（可拖动旋转、滚轮缩放）</div>
+          <Geometry3DBoard :spec="question.geometry3d" />
         </div>
 
         <ul v-if="question.options?.length" class="options">
