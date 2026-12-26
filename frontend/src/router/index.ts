@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -43,7 +44,7 @@ const router = createRouter({
       path: '/papers/assemble',
       name: 'paper-assemble',
       component: () => import('../views/PaperAssembleView.vue'),
-      meta: { title: '智能组卷' },
+      meta: { title: '智能组卷', requiresAuth: true },
     },
     {
       path: '/papers/custom/:id(\\d+)',
@@ -69,10 +70,32 @@ const router = createRouter({
       component: () => import('../views/ModelsView.vue'),
       meta: { title: '母题变式' },
     },
-    { path: '/wrong', name: 'wrong', component: () => import('../views/WrongBookView.vue'), meta: { title: '错题本' } },
-    { path: '/plan', name: 'plan', component: () => import('../views/PlanView.vue'), meta: { title: '学习计划' } },
+    {
+      path: '/wrong',
+      name: 'wrong',
+      component: () => import('../views/WrongBookView.vue'),
+      meta: { title: '错题本', requiresAuth: true },
+    },
+    {
+      path: '/plan',
+      name: 'plan',
+      component: () => import('../views/PlanView.vue'),
+      meta: { title: '学习计划', requiresAuth: true },
+    },
+    { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { title: '登录' } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue') },
   ],
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  if (!auth.ready) {
+    await auth.fetchMe()
+  }
+  if (to.meta.requiresAuth && !auth.isLoggedIn) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  return true
 })
 
 router.afterEach((to) => {

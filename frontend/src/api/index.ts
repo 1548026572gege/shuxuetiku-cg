@@ -1,7 +1,10 @@
 import { http } from './client'
 import type {
+  AnswerResult,
   AssembleDraft,
   AssembleRequest,
+  AuthResponse,
+  AuthUser,
   Dictionaries,
   FavoriteItem,
   HomeOverview,
@@ -41,6 +44,22 @@ export interface QuestionQueryParams {
 }
 
 export const api = {
+  login: (username: string, password: string) =>
+    http.post<AuthResponse>('/auth/login', { username, password }).then((r) => r.data),
+
+  register: (payload: { username: string; password: string; nickname?: string }) =>
+    http.post<AuthResponse>('/auth/register', payload).then((r) => r.data),
+
+  getMe: () => http.get<AuthUser>('/auth/me').then((r) => r.data),
+
+  submitAnswer: (payload: {
+    question_id: number
+    answer?: string | null
+    is_correct?: boolean | null
+    duration?: number
+    mode?: string
+  }) => http.post<AnswerResult>('/answers', payload).then((r) => r.data),
+
   getHome: () => http.get<HomeOverview>('/home').then((r) => r.data),
 
   listQuestions: (params: QuestionQueryParams) =>

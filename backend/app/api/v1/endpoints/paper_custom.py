@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import current_user_id
+from app.api.deps import require_user_id
 from app.core.config import settings
 from app.db.base import get_db
 from app.models.paper import Paper, PaperItem
@@ -50,7 +50,7 @@ def list_papers(db: Session = Depends(get_db)) -> list[PaperSummary]:
 def save_paper(
     payload: PaperCreate,
     db: Session = Depends(get_db),
-    user_id: int = Depends(current_user_id),
+    user_id: int = Depends(require_user_id),
 ) -> PaperDetail:
     paper = create_paper(db, payload, user_id)
     if not paper.items:

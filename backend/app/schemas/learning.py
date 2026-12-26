@@ -11,7 +11,8 @@ from app.schemas.question import QuestionBrief
 class AnswerCreate(BaseModel):
     question_id: int
     answer: str | None = None
-    is_correct: bool = False
+    # 客观题由服务端判分；该字段仅用于主观题的学生自评
+    is_correct: bool | None = None
     duration: int | None = None
     mode: str = "practice"
 
@@ -20,10 +21,13 @@ class AnswerOut(ORMModel):
     id: int
     question_id: int
     answer: str | None = None
-    is_correct: bool
+    is_correct: bool | None = None
     duration: int | None = None
     mode: str
     created_at: datetime
+    # 本次作答是否由服务端判定、是否因此自动收录进错题本
+    auto_judged: bool = False
+    auto_collected: bool = False
 
 
 class WrongQuestionCreate(BaseModel):

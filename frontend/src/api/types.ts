@@ -10,6 +10,31 @@ export interface KnowledgePointBrief {
   level: number
 }
 
+export interface AuthUser {
+  id: number
+  username: string
+  nickname: string | null
+  role: string
+  target_score: number | null
+}
+
+export interface AuthResponse {
+  token: string
+  user: AuthUser
+}
+
+export interface AnswerResult {
+  id: number
+  question_id: number
+  answer: string | null
+  is_correct: boolean | null
+  auto_judged: boolean
+  auto_collected: boolean
+  duration: number | null
+  mode: string
+  created_at: string
+}
+
 export interface OptionItem {
   key: string
   text: string

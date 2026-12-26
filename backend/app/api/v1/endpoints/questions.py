@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import current_user_id
+from app.api.deps import optional_user_id
 from app.db.base import get_db
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, WrongQuestion
@@ -179,7 +179,7 @@ def question_filters(db: Session = Depends(get_db)) -> QuestionFilters:
 def get_question(
     question_id: int,
     db: Session = Depends(get_db),
-    user_id: int = Depends(current_user_id),
+    user_id: int | None = Depends(optional_user_id),
 ) -> QuestionDetail:
     stmt = (
         select(Question)
@@ -234,13 +234,13 @@ def get_question(
         .order_by(QuestionFigure.sort_order, QuestionFigure.id)
     ).scalars().all()
     detail.figure_urls = [f.url for f in figures]
-    detail.is_favorite = (
+    detail.is_favorite = user_id is not None and (
         db.execute(
             select(Favorite.id).where(Favorite.user_id == user_id, Favorite.question_id == question_id)
         ).first()
         is not None
     )
-    detail.in_wrong_book = (
+    detail.in_wrong_book = user_id is not None and (
         db.execute(
             select(WrongQuestion.id).where(
                 WrongQuestion.user_id == user_id, WrongQuestion.question_id == question_id

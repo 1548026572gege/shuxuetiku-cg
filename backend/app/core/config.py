@@ -19,8 +19,9 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
     SEED_ON_STARTUP: bool = True
-    # 未接入登录体系前使用的演示用户
-    DEMO_USER_ID: int = 1
+    # 登录鉴权：令牌签名密钥（生产环境必须覆盖）与有效期（秒，默认 7 天）
+    AUTH_SECRET: str = "shuxuetiku-dev-secret"
+    AUTH_TOKEN_TTL: int = 7 * 24 * 3600
     # PDF 导出：无头浏览器访问自身接口时使用的基础地址
     API_BASE_URL: str = "http://127.0.0.1:8001"
     # Chromium 内核浏览器路径，留空则自动探测 Edge / Chrome

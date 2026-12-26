@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    auth,
     home,
     knowledge,
     learning,
@@ -13,6 +14,7 @@ from app.api.v1.endpoints import (
 )
 
 api_router = APIRouter()
+api_router.include_router(auth.router, prefix="/auth", tags=["登录鉴权"])
 api_router.include_router(meta.router, prefix="/meta", tags=["元数据"])
 api_router.include_router(home.router, prefix="/home", tags=["首页"])
 api_router.include_router(questions.router, prefix="/questions", tags=["题库检索"])

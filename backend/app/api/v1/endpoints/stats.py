@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import current_user_id
+from app.api.deps import require_user_id
 from app.db.base import get_db
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, UserAnswer, WrongQuestion
@@ -14,7 +14,7 @@ router = APIRouter()
 
 @router.get("/overview", response_model=StatsOverview, summary="学习概况")
 def stats_overview(
-    db: Session = Depends(get_db), user_id: int = Depends(current_user_id)
+    db: Session = Depends(get_db), user_id: int = Depends(require_user_id)
 ) -> StatsOverview:
     answered_total = db.execute(
         select(func.count(UserAnswer.id)).where(UserAnswer.user_id == user_id)

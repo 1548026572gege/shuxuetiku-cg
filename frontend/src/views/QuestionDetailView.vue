@@ -2,10 +2,12 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
-import type { QuestionDetail } from '../api/types'
+import type { AnswerResult, QuestionDetail } from '../api/types'
 import MathText from '../components/MathText.vue'
+import { useAuthStore } from '../stores/auth'
 
 const route = useRoute()
+const auth = useAuthStore()
 
 const question = ref<QuestionDetail | null>(null)
 const loading = ref(true)
@@ -14,6 +16,28 @@ const revealed = ref(false)
 const favoriteBusy = ref(false)
 const wrongBusy = ref(false)
 const notice = ref('')
+
+// 在线作答：选择题点选、填空题输入、主观题自评
+const selected = ref<string[]>([])
+const fillAnswer = ref('')
+const submitting = ref(false)
+const result = ref<AnswerResult | null>(null)
+let startedAt = Date.now()
+
+const isChoice = computed(() => [1, 2].includes(question.value?.question_type ?? 0))
+const isMultiple = computed(() => question.value?.question_type === 2)
+const isFill = computed(() => question.value?.question_type === 3)
+const correctKeys = computed(() => new Set(question.value?.answer?.match(/[A-E]/g) ?? []))
+
+const resultText = computed(() => {
+  const current = result.value
+  if (!current) return ''
+  if (current.is_correct === true) return '回答正确！'
+  if (current.is_correct === false) {
+    return current.auto_collected ? '回答错误，已自动收录到错题本' : '回答错误'
+  }
+  return '已记录本次作答'
+})
 
 const sourceUrl = computed(() => question.value?.source?.match(/https?:\/\/\S+/)?.[0] ?? '')
 const sourceText = computed(() =>
@@ -39,12 +63,47 @@ async function load(id: number) {
   error.value = ''
   revealed.value = false
   notice.value = ''
+  selected.value = []
+  fillAnswer.value = ''
+  result.value = null
+  startedAt = Date.now()
   try {
     question.value = await api.getQuestion(id)
   } catch (err) {
     error.value = (err as Error).message
   } finally {
     loading.value = false
+  }
+}
+
+function toggleOption(key: string) {
+  if (result.value || !isChoice.value) return
+  if (isMultiple.value) {
+    selected.value = selected.value.includes(key)
+      ? selected.value.filter((item) => item !== key)
+      : [...selected.value, key]
+  } else {
+    selected.value = [key]
+  }
+}
+
+async function submitAnswer(selfAssessment?: boolean) {
+  if (!question.value || submitting.value) return
+  submitting.value = true
+  try {
+    result.value = await api.submitAnswer({
+      question_id: question.value.id,
+      answer: isChoice.value ? selected.value.join('') : isFill.value ? fillAnswer.value : null,
+      is_correct: selfAssessment ?? null,
+      duration: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
+      mode: 'practice',
+    })
+    revealed.value = true
+    if (result.value.auto_collected) question.value.in_wrong_book = true
+  } catch (err) {
+    notice.value = (err as Error).message
+  } finally {
+    submitting.value = false
   }
 }
 
@@ -131,11 +190,68 @@ watch(
         </div>
 
         <ul v-if="question.options?.length" class="options">
-          <li v-for="option in question.options" :key="option.key" class="option">
+          <li
+            v-for="option in question.options"
+            :key="option.key"
+            class="option"
+            :class="{
+              selectable: isChoice && !result,
+              selected: selected.includes(option.key),
+              correct: result && correctKeys.has(option.key),
+              wrong: result && selected.includes(option.key) && !correctKeys.has(option.key),
+            }"
+            @click="toggleOption(option.key)"
+          >
             <span class="option-key">{{ option.key }}</span>
             <span class="option-text"><MathText :text="option.text" /></span>
           </li>
         </ul>
+
+        <div v-if="!result" class="answer-panel">
+          <template v-if="isChoice">
+            <span class="muted small">{{ isMultiple ? '多选题：点击选项作答，可多选' : '单选题：点击选项作答' }}</span>
+            <button
+              class="btn btn-primary"
+              type="button"
+              :disabled="!selected.length || submitting"
+              @click="submitAnswer()"
+            >
+              {{ submitting ? '判分中…' : '提交答案' }}
+            </button>
+          </template>
+          <template v-else-if="isFill">
+            <input
+              v-model="fillAnswer"
+              class="input fill-input"
+              type="text"
+              placeholder="填写答案，支持 LaTeX，如 \frac{1}{2}"
+              @keyup.enter="submitAnswer()"
+            />
+            <button
+              class="btn btn-primary"
+              type="button"
+              :disabled="!fillAnswer.trim() || submitting"
+              @click="submitAnswer()"
+            >
+              {{ submitting ? '判分中…' : '提交答案' }}
+            </button>
+          </template>
+          <template v-else>
+            <span class="muted small">主观题不自动判分，对照答案后可自评：</span>
+            <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(true)">我答对了</button>
+            <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(false)">我答错了</button>
+          </template>
+          <span v-if="!auth.isLoggedIn" class="muted small">
+            <RouterLink to="/login">登录</RouterLink>后作答将自动判分并收录错题
+          </span>
+        </div>
+        <div
+          v-else
+          class="result-banner"
+          :class="{ correct: result.is_correct === true, wrong: result.is_correct === false }"
+        >
+          {{ resultText }}
+        </div>
 
         <div class="action-bar">
           <button class="btn btn-primary" type="button" @click="revealed = !revealed">
@@ -320,6 +436,64 @@ watch(
   color: var(--c-primary);
   font-weight: 600;
   line-height: 1.9;
+}
+
+.option.selectable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.option.selectable:hover {
+  border-color: var(--c-primary);
+}
+
+.option.selected {
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+
+.option.correct {
+  border-color: #7fb98a;
+  background: #f0f9f1;
+}
+
+.option.wrong {
+  border-color: #e0a49a;
+  background: #fdf3f1;
+}
+
+.answer-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.answer-panel a {
+  color: var(--c-primary);
+}
+
+.fill-input {
+  flex: 1;
+  min-width: 240px;
+}
+
+.result-banner {
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  background: var(--c-primary-soft);
+  color: var(--c-ink-soft);
+}
+
+.result-banner.correct {
+  background: #eaf6ec;
+  color: #237a3c;
+}
+
+.result-banner.wrong {
+  background: #fdeeea;
+  color: #b23c26;
 }
 
 .action-bar {

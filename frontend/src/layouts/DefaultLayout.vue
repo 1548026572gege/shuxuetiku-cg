@@ -1,7 +1,20 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
+import { onMounted, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
 
 const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const onExpired = () => auth.clearSession()
+onMounted(() => window.addEventListener('auth:expired', onExpired))
+onUnmounted(() => window.removeEventListener('auth:expired', onExpired))
+
+function logout() {
+  auth.logout()
+  if (route.meta.requiresAuth) router.push('/')
+}
 
 const nav = [
   { path: '/', label: '首页' },
@@ -45,7 +58,12 @@ function isActive(path: string): boolean {
         </nav>
 
         <div class="header-meta">
-          <span class="chip chip-accent">目标 120 分</span>
+          <template v-if="auth.isLoggedIn">
+            <span class="chip">{{ auth.user?.nickname || auth.user?.username }}</span>
+            <span class="chip chip-accent">目标 {{ auth.user?.target_score ?? 120 }} 分</span>
+            <button class="logout-btn" type="button" @click="logout">退出</button>
+          </template>
+          <RouterLink v-else class="chip chip-primary login-link" to="/login">登录 / 注册</RouterLink>
         </div>
       </div>
     </header>
@@ -184,6 +202,22 @@ function isActive(path: string): boolean {
 
 .header-meta {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logout-btn {
+  border: none;
+  background: transparent;
+  color: var(--c-muted);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.logout-btn:hover {
+  color: var(--c-primary);
 }
 
 .site-main {
