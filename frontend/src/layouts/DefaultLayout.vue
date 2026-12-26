@@ -41,6 +41,7 @@ const navGroups = [
       { path: '/assignments', label: '我的作业' },
       { path: '/teacher', label: '教师工作台' },
       { path: '/quality', label: '质量看板' },
+      { path: '/dashboard', label: '数据看板' },
       { path: '/grading', label: '教师批改' },
       { path: '/imports', label: '题目导入' },
       { path: '/settings/ai', label: 'AI 设置' },
@@ -172,8 +173,8 @@ function isActive(path: string): boolean {
 }
 
 .nav-row + .nav-row .nav-link {
-  padding: 5px 9px;
-  font-size: 13px;
+  padding: 5px 7px;
+  font-size: 12.5px;
 }
 
 .brand {

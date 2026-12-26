@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     ai,
+    analytics,
     audits,
     auth,
     classroom,
@@ -37,6 +38,7 @@ api_router.include_router(learning.answer_router, prefix="/answers", tags=["作�
 api_router.include_router(learning.plan_router, prefix="/study-plans", tags=["学习计划"])
 api_router.include_router(stats.router, prefix="/stats", tags=["学习统计"])
 api_router.include_router(quality.router, prefix="/quality", tags=["质量看板"])
+api_router.include_router(analytics.router, prefix="/analytics", tags=["数据看板"])
 api_router.include_router(recommend.router, prefix="/recommend", tags=["智能推荐"])
 api_router.include_router(exams.router, prefix="/exams", tags=["整卷模拟"])
 api_router.include_router(audits.router, tags=["内容审核与版本"])

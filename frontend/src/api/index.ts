@@ -6,6 +6,7 @@ import type {
   AiSetting,
   AiSolveResult,
   AiVariantResult,
+  AnalyticsOverview,
   AnswerResult,
   AnswerSheetSpec,
   AssembleDraft,
@@ -52,6 +53,8 @@ import type {
   StatsOverview,
   StudyPlan,
   TopicSummary,
+  TopListsOut,
+  TrendsOut,
   WeakPointList,
   WrongQuestionItem,
 } from './types'
@@ -362,4 +365,14 @@ export const api = {
 
   calibrateDifficulty: (payload: { question_ids: number[]; dry_run?: boolean }) =>
     http.post<CalibrateResult>('/quality/calibrate', payload, { timeout: 30000 }).then((r) => r.data),
+
+  // 数据看板：概况（题库/使用/运营）、按日趋势与 Top 榜，均只读统计
+  getAnalyticsOverview: () =>
+    http.get<AnalyticsOverview>('/analytics/overview').then((r) => r.data),
+
+  getAnalyticsTrends: (days = 14) =>
+    http.get<TrendsOut>('/analytics/trends', { params: { days } }).then((r) => r.data),
+
+  getAnalyticsTop: (limit = 10) =>
+    http.get<TopListsOut>('/analytics/top', { params: { limit } }).then((r) => r.data),
 }

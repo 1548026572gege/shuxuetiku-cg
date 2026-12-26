@@ -845,3 +845,94 @@ export interface CalibrateResult {
   skipped: number
   changes: CalibrateChange[]
 }
+
+// 数据看板：题库规模、学习使用与今日运营三组指标
+export interface BankStats {
+  question_total: number
+  real_total: number
+  // 母题 + 变式合计
+  variant_total: number
+  kp_total: number
+  // 配图覆盖率 0—1
+  figure_ratio: number
+  difficulty_dist: DifficultyBucket[]
+}
+
+export interface UsageStats {
+  user_total: number
+  active_users_7d: number
+  answers_total: number
+  answers_7d: number
+  // 近 7 日客观作答正确率 0—1，无样本时为 null
+  correct_rate_7d: number | null
+  // 未掌握错题（含复习中）
+  wrong_unmastered: number
+  favorites_total: number
+  exam_records_total: number
+  // 模拟考试平均分，无记录时为 null
+  exam_avg_score: number | null
+  pending_grading: number
+  pending_audit: number
+  ai_users: number
+}
+
+export interface OpsStats {
+  today_new_users: number
+  today_answers: number
+  today_active_users: number
+  class_total: number
+  assignment_total: number
+  submission_total: number
+  import_batches: number
+}
+
+export interface AnalyticsOverview {
+  bank: BankStats
+  usage: UsageStats
+  ops: OpsStats
+}
+
+// 趋势的一日：日期与数量，作答序列附带答对数
+export interface TrendPoint {
+  date: string
+  count: number
+  correct?: number
+}
+
+export interface TrendsOut {
+  days: number
+  answer_series: TrendPoint[]
+  user_series: TrendPoint[]
+  exam_series: TrendPoint[]
+}
+
+export interface YearTopItem {
+  year: number
+  count: number
+}
+
+export interface PaperTopItem {
+  paper: string
+  count: number
+}
+
+export interface KpTopItem {
+  id: number
+  name: string
+  count: number
+  // 该考点实测正确率 0—1，无样本时为 null
+  correct_rate: number | null
+}
+
+export interface WrongTopItem {
+  question_id: number
+  code: string
+  wrong_count: number
+}
+
+export interface TopListsOut {
+  year_top: YearTopItem[]
+  paper_top: PaperTopItem[]
+  kp_top: KpTopItem[]
+  wrong_top: WrongTopItem[]
+}

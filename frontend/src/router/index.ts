@@ -131,6 +131,12 @@ const router = createRouter({
       meta: { title: '质量看板', requiresAuth: true },
     },
     {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: () => import('../views/DashboardView.vue'),
+      meta: { title: '数据看板', requiresAuth: true },
+    },
+    {
       path: '/imports',
       name: 'imports',
       component: () => import('../views/ImportView.vue'),
