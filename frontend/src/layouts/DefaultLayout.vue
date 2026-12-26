@@ -16,24 +16,42 @@ function logout() {
   if (route.meta.requiresAuth) router.push('/')
 }
 
-const nav = [
-  { path: '/', label: '首页' },
-  { path: '/questions', label: '题库检索' },
-  { path: '/knowledge', label: '知识体系' },
-  { path: '/topics', label: '题型专题' },
-  { path: '/papers', label: '真题卷库' },
-  { path: '/models', label: '母题变式' },
-  { path: '/wrong', label: '错题本' },
-  { path: '/teacher', label: '教师工作台' },
-  { path: '/grading', label: '教师批改' },
-  { path: '/favorites', label: '收藏' },
-  { path: '/plan', label: '学习计划' },
-  { path: '/settings/ai', label: 'AI 设置' },
+// 两排导航：上排是学习主链路，下排是学习管理与教学工具，避免入口被横向滚动藏起来
+const navGroups = [
+  {
+    label: '学习',
+    items: [
+      { path: '/', label: '首页' },
+      { path: '/questions', label: '题库检索' },
+      { path: '/knowledge', label: '知识体系' },
+      { path: '/topics', label: '题型专题' },
+      { path: '/papers', label: '真题卷库' },
+      { path: '/models', label: '母题变式' },
+    ],
+  },
+  {
+    label: '工具与教学',
+    items: [
+      { path: '/wrong', label: '错题本' },
+      { path: '/favorites', label: '收藏' },
+      { path: '/plan', label: '学习计划' },
+      { path: '/plan/weak-points', label: '薄弱点清单' },
+      { path: '/teacher', label: '教师工作台' },
+      { path: '/grading', label: '教师批改' },
+      { path: '/settings/ai', label: 'AI 设置' },
+    ],
+  },
 ]
+
+const navPaths = navGroups.flatMap((group) => group.items.map((item) => item.path))
 
 function isActive(path: string): boolean {
   if (path === '/') return route.path === '/'
-  return route.path === path || route.path.startsWith(`${path}/`)
+  // 命中多个前缀时取最长的一条，避免 /plan 与 /plan/weak-points 同时高亮
+  const matched = navPaths
+    .filter((item) => item !== '/' && (route.path === item || route.path.startsWith(`${item}/`)))
+    .sort((a, b) => b.length - a.length)
+  return matched[0] === path
 }
 </script>
 
@@ -49,16 +67,19 @@ function isActive(path: string): boolean {
           </span>
         </RouterLink>
 
-        <nav class="main-nav">
-          <RouterLink
-            v-for="item in nav"
-            :key="item.path"
-            :to="item.path"
-            class="nav-link"
-            :class="{ active: isActive(item.path) }"
-          >
-            {{ item.label }}
-          </RouterLink>
+        <nav class="nav-rows">
+          <div v-for="group in navGroups" :key="group.label" class="nav-row">
+            <span class="nav-group-label">{{ group.label }}</span>
+            <RouterLink
+              v-for="item in group.items"
+              :key="item.path"
+              :to="item.path"
+              class="nav-link"
+              :class="{ active: isActive(item.path) }"
+            >
+              {{ item.label }}
+            </RouterLink>
+          </div>
         </nav>
 
         <div class="header-meta">
@@ -109,8 +130,45 @@ function isActive(path: string): boolean {
 .header-inner {
   display: flex;
   align-items: center;
-  gap: 26px;
-  height: 68px;
+  gap: 22px;
+  min-height: 68px;
+  padding: 8px 0;
+}
+
+.nav-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.nav-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav-row::-webkit-scrollbar {
+  display: none;
+}
+
+.nav-group-label {
+  flex-shrink: 0;
+  padding-right: 8px;
+  margin-right: 6px;
+  border-right: 1px dashed var(--c-line);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+
+.nav-row + .nav-row .nav-link {
+  padding: 5px 9px;
+  font-size: 13px;
 }
 
 .brand {
@@ -158,19 +216,6 @@ function isActive(path: string): boolean {
   font-size: 11px;
   color: var(--c-muted);
   letter-spacing: 0.04em;
-}
-
-.main-nav {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  flex: 1;
-}
-
-.main-nav::-webkit-scrollbar {
-  display: none;
 }
 
 .nav-link {
@@ -272,7 +317,7 @@ function isActive(path: string): boolean {
     gap: 8px;
   }
 
-  .main-nav {
+  .nav-rows {
     order: 3;
     width: 100%;
     padding-bottom: 4px;
