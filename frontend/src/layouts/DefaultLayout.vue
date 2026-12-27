@@ -42,6 +42,7 @@ const navGroups = [
       { path: '/wrong', label: '错题本' },
       { path: '/favorites', label: '收藏' },
       { path: '/plan', label: '学习计划' },
+      { path: '/answers/history', label: '作答历史' },
       { path: '/plan/weak-points', label: '薄弱点清单' },
       { path: '/assignments', label: '我的作业' },
     ],

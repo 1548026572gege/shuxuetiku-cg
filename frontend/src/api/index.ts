@@ -7,6 +7,7 @@ import type {
   AiSolveResult,
   AiVariantResult,
   AnalyticsOverview,
+  AnswerHistoryItem,
   AnswerResult,
   AnswerSheetSpec,
   AssembleDraft,
@@ -114,6 +115,10 @@ export const api = {
     mode?: string
     image_urls?: string[]
   }) => http.post<AnswerResult>('/answers', payload).then((r) => r.data),
+
+  // 单题作答历史：带题目摘要、得分与教师评语
+  listAnswerHistory: (params: { page?: number; page_size?: number }) =>
+    http.get<PageResult<AnswerHistoryItem>>('/answers/history', { params }).then((r) => r.data),
 
   // 解答题作答图片：前端压成 JPEG dataURL 后提交，后端解码落盘并返回站内 URL
   uploadAnswerImage: (dataUrl: string) =>

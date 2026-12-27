@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import require_user_id
+from app.core.constants import QUESTION_TYPES, label
 from app.db.base import get_db
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, StudyPlan, UserAnswer, WrongQuestion
@@ -12,6 +13,7 @@ from app.models.question import Question
 from app.schemas.common import Message, Page
 from app.schemas.learning import (
     AnswerCreate,
+    AnswerHistoryItem,
     AnswerOut,
     FavoriteCreate,
     FavoriteOut,
@@ -320,6 +322,62 @@ def list_answers(
         .all()
     )
     return Page[AnswerOut](items=list(items), total=total, page=page, page_size=page_size)
+
+
+@answer_router.get(
+    "/history",
+    response_model=Page[AnswerHistoryItem],
+    summary="作答历史（含题目摘要、得分与评语）",
+)
+def list_answer_history(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
+) -> Page[AnswerHistoryItem]:
+    total = db.execute(
+        select(func.count(UserAnswer.id)).where(UserAnswer.user_id == user_id)
+    ).scalar_one()
+    rows = db.execute(
+        select(UserAnswer, Question)
+        .join(Question, UserAnswer.question_id == Question.id)
+        .where(UserAnswer.user_id == user_id)
+        .order_by(UserAnswer.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+
+    items = []
+    for answer, question in rows:
+        is_objective = question.question_type in (1, 2, 3)
+        max_score = (
+            5.0
+            if is_objective
+            else float(question.score) if question.score is not None else 10.0
+        )
+        stem = (question.stem or "").strip().replace("\n", " ")
+        if len(stem) > 120:
+            stem = f"{stem[:120]}…"
+        items.append(
+            AnswerHistoryItem(
+                id=answer.id,
+                question_id=question.id,
+                question_code=question.code,
+                question_type=question.question_type,
+                type_label=label(QUESTION_TYPES, question.question_type),
+                stem=stem,
+                answer=answer.answer,
+                standard_answer=question.answer,
+                is_correct=answer.is_correct,
+                score=float(answer.score) if answer.score is not None else None,
+                max_score=max_score,
+                comment=answer.comment,
+                mode=answer.mode,
+                duration=answer.duration,
+                created_at=answer.created_at,
+            )
+        )
+    return Page[AnswerHistoryItem](items=items, total=total, page=page, page_size=page_size)
 
 
 # ---------------- 学习计划 ----------------

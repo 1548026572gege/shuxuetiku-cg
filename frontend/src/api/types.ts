@@ -549,6 +549,25 @@ export interface StudentScoreItem {
   last_submitted_at: string | null
 }
 
+// 单题作答历史（含题目摘要、得分与评语）
+export interface AnswerHistoryItem {
+  id: number
+  question_id: number
+  question_code: string
+  question_type: number
+  type_label: string
+  stem: string
+  answer: string | null
+  standard_answer: string | null
+  is_correct: boolean | null
+  score: number | null
+  max_score: number
+  comment: string | null
+  mode: string
+  duration: number | null
+  created_at: string
+}
+
 export interface BlueprintColumn {
   question_type: number
   label: string

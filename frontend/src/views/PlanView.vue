@@ -169,7 +169,7 @@ onMounted(load)
       <section class="section">
         <div class="section-head">
           <h2 class="section-title">最近作答</h2>
-          <RouterLink class="section-more" to="/questions">继续刷题 →</RouterLink>
+          <RouterLink class="section-more" to="/answers/history">全部作答历史 →</RouterLink>
         </div>
 
         <div v-if="stats?.recent_answers.length" class="card answer-table">

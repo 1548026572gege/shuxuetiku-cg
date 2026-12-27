@@ -209,6 +209,12 @@ const router = createRouter({
       meta: { title: '学习计划', requiresAuth: true },
     },
     {
+      path: '/answers/history',
+      name: 'answer-history',
+      component: () => import('../views/AnswerHistoryView.vue'),
+      meta: { title: '作答历史', requiresAuth: true },
+    },
+    {
       path: '/plan/report',
       name: 'study-report',
       component: () => import('../views/ReportView.vue'),

@@ -35,6 +35,28 @@ class AnswerOut(ORMModel):
     next_review_at: datetime | None = None
 
 
+class AnswerHistoryItem(BaseModel):
+    """作答历史条目：作答 + 题目摘要 + 得分与评语。"""
+
+    id: int
+    question_id: int
+    question_code: str
+    question_type: int
+    type_label: str
+    # 题干摘要（超长截断）
+    stem: str
+    answer: str | None = None
+    standard_answer: str | None = None
+    is_correct: bool | None = None
+    # 得分为空表示解答题尚未批改；max_score 为本题满分
+    score: float | None = None
+    max_score: float
+    comment: str | None = None
+    mode: str
+    duration: int | None = None
+    created_at: datetime
+
+
 class WrongQuestionCreate(BaseModel):
     question_id: int
     reason: str | None = None
