@@ -66,6 +66,7 @@ onMounted(async () => {
       <div class="row gap-8">
         <RouterLink class="btn" to="/plan">← 学习计划</RouterLink>
         <RouterLink class="btn" to="/plan/report">学习报告</RouterLink>
+        <RouterLink class="btn" to="/tracing">知识追踪 →</RouterLink>
       </div>
     </div>
 

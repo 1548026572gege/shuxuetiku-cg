@@ -21,6 +21,7 @@ from app.api.v1.endpoints import (
     recommend,
     stats,
     topics,
+    tracing,
     uploads,
 )
 
@@ -42,6 +43,7 @@ api_router.include_router(stats.router, prefix="/stats", tags=["学习统计"])
 api_router.include_router(quality.router, prefix="/quality", tags=["质量看板"])
 api_router.include_router(analytics.router, prefix="/analytics", tags=["数据看板"])
 api_router.include_router(recommend.router, prefix="/recommend", tags=["智能推荐"])
+api_router.include_router(tracing.router, prefix="/tracing", tags=["知识追踪"])
 api_router.include_router(exams.router, prefix="/exams", tags=["整卷模拟"])
 api_router.include_router(audits.router, tags=["内容审核与版本"])
 api_router.include_router(ai.router, tags=["AI 批改"])

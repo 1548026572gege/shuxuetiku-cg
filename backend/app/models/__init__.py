@@ -7,6 +7,7 @@ from app.models.learning import Favorite, PaperRecord, StudyPlan, User, UserAnsw
 from app.models.lesson import TopicLesson
 from app.models.paper import Paper, PaperItem
 from app.models.question import Question, QuestionFigure, QuestionRelation, Tag
+from app.models.tracing import KnowledgeSnapshot, KnowledgeState
 
 __all__ = [
     "KnowledgePoint",
@@ -32,4 +33,6 @@ __all__ = [
     "ClassMember",
     "Assignment",
     "AssignmentSubmission",
+    "KnowledgeState",
+    "KnowledgeSnapshot",
 ]

@@ -1009,3 +1009,50 @@ export interface TopListsOut {
   kp_top: KpTopItem[]
   wrong_top: WrongTopItem[]
 }
+
+// 知识追踪：单个 level3 考点的 BKT 掌握状态
+export interface TracingStateItem {
+  kp_id: number
+  kp_name: string
+  module_name: string | null
+  // 掌握概率 0—1，无作答时为初始值 0.3
+  prob: number
+  attempts: number
+  correct: number
+  // 正确率 0—1，无作答时为 null
+  accuracy: number | null
+  updated_at: string | null
+  level_label: '已掌握' | '较熟练' | '初步掌握' | '薄弱' | '未测'
+}
+
+// 模块平均掌握度
+export interface TracingModuleItem {
+  module_name: string
+  avg_prob: number
+  kp_count: number
+}
+
+export interface TracingState {
+  items: TracingStateItem[]
+  modules: TracingModuleItem[]
+}
+
+// 掌握曲线上的一个点：第几次作答与作答后的掌握概率
+export interface CurvePoint {
+  index: number
+  date: string
+  prob: number
+  correct: boolean
+}
+
+export interface Curve {
+  points: CurvePoint[]
+  current: number
+  attempts: number
+  correct: number
+}
+
+export interface RebuildTracingResult {
+  states: number
+  snapshots: number
+}

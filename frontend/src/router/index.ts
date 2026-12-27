@@ -191,6 +191,12 @@ const router = createRouter({
       meta: { title: '薄弱点清单', requiresAuth: true },
     },
     {
+      path: '/tracing',
+      name: 'tracing',
+      component: () => import('../views/TracingView.vue'),
+      meta: { title: '知识追踪', requiresAuth: true },
+    },
+    {
       path: '/settings/ai',
       name: 'ai-settings',
       component: () => import('../views/AiSettingsView.vue'),

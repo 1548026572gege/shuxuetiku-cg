@@ -21,6 +21,7 @@ import type {
   CalibrateResult,
   ClassDetail,
   ClassSummary,
+  Curve,
   Dictionaries,
   DifficultySuggestion,
   ExamRecord,
@@ -53,11 +54,13 @@ import type {
   QuestionFilters,
   QuestionVersionItem,
   RealPaperDetail,
+  RebuildTracingResult,
   RecommendResult,
   StatsOverview,
   StudyPlan,
   TopicSummary,
   TopListsOut,
+  TracingState,
   TrendsOut,
   WeakPointList,
   WrongQuestionItem,
@@ -393,4 +396,16 @@ export const api = {
 
   getAnalyticsTop: (limit = 10) =>
     http.get<TopListsOut>('/analytics/top', { params: { limit } }).then((r) => r.data),
+
+  // 知识追踪：考点掌握概率（可选按模块过滤）、单考点曲线与按历史作答重建
+  getTracingState: (moduleId?: number) =>
+    http
+      .get<TracingState>('/tracing/state', { params: moduleId ? { module_id: moduleId } : {} })
+      .then((r) => r.data),
+
+  getTracingCurve: (kpId: number) =>
+    http.get<Curve>(`/tracing/curve/${kpId}`).then((r) => r.data),
+
+  rebuildTracing: () =>
+    http.post<RebuildTracingResult>('/tracing/rebuild').then((r) => r.data),
 }

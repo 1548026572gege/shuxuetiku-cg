@@ -9,6 +9,7 @@ from app.db.base import get_db
 from app.models.learning import PaperRecord
 from app.models.question import Question
 from app.schemas.exam import ExamRecordOut, ExamResult, ExamResultItem, ExamSubmit
+from app.services import tracing
 from app.services.answers import submit_answer
 
 router = APIRouter()
@@ -61,7 +62,15 @@ def submit_exam(
             False if is_objective and not (user_answer or "").strip() else None
         )
         answer_record, final, collected, _ = submit_answer(
-            db, user_id, question, user_answer, self_assessment=self_assessment, mode="exam", duration=None
+            db,
+            user_id,
+            question,
+            user_answer,
+            self_assessment=self_assessment,
+            mode="exam",
+            duration=None,
+            # 整卷的追踪统一放到下面写回 is_correct 之后，避免一次作答被计入两次
+            track=False,
         )
         wrong_collected += int(collected)
 
@@ -76,6 +85,11 @@ def submit_exam(
         answer_record.paper_record_id = record.id
         answer_record.is_correct = final
         answer_record.score = earned if is_objective else None
+
+        # 知识追踪：只追踪有对错可言的客观题；解答题要等人工批改，
+        # 批改链路不回调追踪，避免把「批改」与「作答」两种证据混在一起
+        if is_objective and final is not None:
+            tracing.apply_answer(db, user_id, question, final)
 
         results.append(
             ExamResultItem(
