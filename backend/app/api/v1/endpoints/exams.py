@@ -4,11 +4,19 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_user_id
+from app.api.deps import TEACHER_ROLES, require_user, require_user_id
+from app.core.constants import QUESTION_TYPES, label
 from app.db.base import get_db
-from app.models.learning import PaperRecord
+from app.models.learning import PaperRecord, User, UserAnswer
 from app.models.question import Question
-from app.schemas.exam import ExamRecordOut, ExamResult, ExamResultItem, ExamSubmit
+from app.schemas.exam import (
+    ExamDetailItem,
+    ExamDetailOut,
+    ExamRecordOut,
+    ExamResult,
+    ExamResultItem,
+    ExamSubmit,
+)
 from app.services import tracing
 from app.services.answers import submit_answer
 
@@ -16,6 +24,9 @@ router = APIRouter()
 
 # 真题卷多数未标注分值：客观题按高考惯例每题 5 分，主观题不自动计分
 OBJECTIVE_SCORE = 5.0
+# 解答题未标注分值时按 10 分计，与阅卷台口径一致
+SUBJECTIVE_DEFAULT_SCORE = 10.0
+OBJECTIVE_TYPES = (1, 2, 3)
 
 
 @router.post("/submit", response_model=ExamResult, summary="整卷交卷（客观题自动判分）")
@@ -130,3 +141,78 @@ def list_records(
         select(PaperRecord).where(PaperRecord.user_id == user_id).order_by(PaperRecord.id.desc())
     ).scalars().all()
     return [ExamRecordOut.model_validate(record) for record in records]
+
+
+@router.get(
+    "/records/{record_id}",
+    response_model=ExamDetailOut,
+    summary="成绩详情（逐题作答、得分与评语）",
+)
+def record_detail(
+    record_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+) -> ExamDetailOut:
+    record = db.get(PaperRecord, record_id)
+    # 本人可看自己的成绩，教师/管理员可看任意学生的成绩
+    if record is None or (record.user_id != user.id and user.role not in TEACHER_ROLES):
+        raise HTTPException(status_code=404, detail="成绩记录不存在")
+
+    rows = db.execute(
+        select(UserAnswer, Question, User)
+        .join(Question, UserAnswer.question_id == Question.id)
+        .outerjoin(User, UserAnswer.grader_id == User.id)
+        .where(UserAnswer.paper_record_id == record_id)
+        .order_by(Question.code)
+    ).all()
+
+    items: list[ExamDetailItem] = []
+    objective_count = correct_count = graded_count = pending_count = 0
+    for answer, question, grader in rows:
+        is_objective = question.question_type in OBJECTIVE_TYPES
+        if is_objective:
+            objective_count += 1
+            correct_count += int(answer.is_correct is True)
+        max_score = (
+            OBJECTIVE_SCORE
+            if is_objective
+            else float(question.score) if question.score is not None else SUBJECTIVE_DEFAULT_SCORE
+        )
+        if answer.reviewed_at is not None:
+            status = "graded"
+            graded_count += 1
+        elif is_objective:
+            status = "auto"
+        else:
+            status = "pending"
+            pending_count += 1
+        items.append(
+            ExamDetailItem(
+                answer_id=answer.id,
+                question_id=question.id,
+                code=question.code,
+                question_type=question.question_type,
+                type_label=label(QUESTION_TYPES, question.question_type),
+                stem=question.stem,
+                user_answer=answer.answer,
+                standard_answer=question.answer,
+                analysis=question.analysis,
+                is_correct=answer.is_correct,
+                score=float(answer.score) if answer.score is not None else None,
+                max_score=max_score,
+                status=status,
+                comment=answer.comment,
+                grader_name=(grader.nickname or grader.username) if grader is not None else None,
+                reviewed_at=answer.reviewed_at,
+                image_urls=answer.image_urls or [],
+            )
+        )
+
+    return ExamDetailOut(
+        record=ExamRecordOut.model_validate(record),
+        objective_count=objective_count,
+        correct_count=correct_count,
+        graded_count=graded_count,
+        pending_count=pending_count,
+        items=items,
+    )

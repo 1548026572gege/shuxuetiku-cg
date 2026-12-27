@@ -11,13 +11,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
-from app.api.deps import require_user_id
+from app.api.deps import require_teacher, require_user_id
 from app.core.constants import QUESTION_TYPES, label
 from app.db.base import get_db
 from app.models.content import ContentAudit
 from app.models.learning import PaperRecord, User, UserAnswer
 from app.models.question import Question, QuestionFigure
 from app.schemas.common import Page
+from app.schemas.exam import ExamRecordOut
 from app.schemas.grading import (
     GradeHistoryItem,
     GradeIn,
@@ -25,6 +26,7 @@ from app.schemas.grading import (
     GradeSummary,
     MyGradeItem,
     PendingGradeItem,
+    StudentScoreItem,
 )
 from app.services.answers import collect_wrong_question
 
@@ -38,6 +40,8 @@ OBJECTIVE_TYPES = (1, 2, 3)
 DEFAULT_MAX_SCORE = 10.0
 # 得分率低于该阈值视为未掌握，自动收录错题（与自动判分口径一致）
 PASS_RATIO = 0.6
+# 整卷里每道客观题的满分，与整卷交卷口径一致
+OBJECTIVE_SCORE = 5.0
 # 批改历史里的题干摘要长度
 STEM_DIGEST_LEN = 120
 
@@ -320,27 +324,101 @@ def my_grade(
     )
 
 
+@router.get(
+    "/grading/students",
+    response_model=list[StudentScoreItem],
+    summary="有整卷成绩的学生（教师查看学生成绩用）",
+)
+def list_students(
+    db: Session = Depends(get_db),
+    teacher: User = Depends(require_teacher),
+) -> list[StudentScoreItem]:
+    rows = db.execute(
+        select(
+            User.id,
+            User.username,
+            User.nickname,
+            func.count(PaperRecord.id).label("record_count"),
+            func.max(PaperRecord.created_at).label("last_at"),
+        )
+        .join(PaperRecord, PaperRecord.user_id == User.id)
+        .group_by(User.id, User.username, User.nickname)
+        .order_by(func.max(PaperRecord.created_at).desc())
+    ).all()
+
+    # 待批改数：挂在整卷记录下、尚未批改的解答题
+    pending_rows = db.execute(
+        select(UserAnswer.user_id, func.count(UserAnswer.id))
+        .join(Question, UserAnswer.question_id == Question.id)
+        .where(
+            UserAnswer.paper_record_id.is_not(None),
+            UserAnswer.reviewed_at.is_(None),
+            Question.question_type.in_(SOLVE_TYPES),
+        )
+        .group_by(UserAnswer.user_id)
+    ).all()
+    pending_map = {user_id: count for user_id, count in pending_rows}
+
+    return [
+        StudentScoreItem(
+            user_id=row.id,
+            name=row.nickname or row.username,
+            username=row.username,
+            record_count=row.record_count,
+            pending_count=pending_map.get(row.id, 0),
+            last_submitted_at=row.last_at,
+        )
+        for row in rows
+    ]
+
+
+@router.get(
+    "/grading/students/{student_id}/records",
+    response_model=list[ExamRecordOut],
+    summary="某学生的整卷成绩列表",
+)
+def student_records(
+    student_id: int,
+    db: Session = Depends(get_db),
+    teacher: User = Depends(require_teacher),
+) -> list[ExamRecordOut]:
+    records = db.execute(
+        select(PaperRecord)
+        .where(PaperRecord.user_id == student_id)
+        .order_by(PaperRecord.id.desc())
+    ).scalars().all()
+    return [ExamRecordOut.model_validate(record) for record in records]
+
+
 def _recalc_paper_score(db: Session, paper_record_id: int) -> float | None:
     """整卷得分 = 客观题得分 + 已批改主观题得分之和（未批改的主观题按 0 计）。"""
     paper = db.get(PaperRecord, paper_record_id)
     if paper is None:
         return None
     rows = db.execute(
-        select(Question.question_type, UserAnswer.score)
+        select(Question.question_type, Question.score, UserAnswer.score)
         .join(Question, UserAnswer.question_id == Question.id)
         .where(UserAnswer.paper_record_id == paper_record_id)
     ).all()
-    total = 0.0
-    for question_type, score in rows:
-        if question_type in OBJECTIVE_TYPES or score is not None:
-            total += float(score or 0)
-    paper.score = round(total, 1)
+    earned = 0.0
+    full = 0.0
+    for question_type, question_score, answer_score in rows:
+        if question_type in OBJECTIVE_TYPES:
+            # 客观题与交卷时口径一致：固定按 5 分计满分
+            earned += float(answer_score or 0)
+            full += OBJECTIVE_SCORE
+        else:
+            # 解答题满分随批改一并计入，未批改按 0 分得
+            full += _raw_max_score(question_score)
+            if answer_score is not None:
+                earned += float(answer_score)
+    paper.score = round(earned, 1)
+    paper.total_score = round(full, 1)
     return float(paper.score)
 
 
 @router.post("/grading/{answer_id}", response_model=GradeResult, summary="教师人工批改")
-def grade_answer(
-    answer_id: int,
+def grade_answer(    answer_id: int,
     payload: GradeIn,
     db: Session = Depends(get_db),
     user_id: int = Depends(require_user_id),

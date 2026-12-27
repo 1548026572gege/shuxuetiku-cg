@@ -107,6 +107,12 @@ const router = createRouter({
       meta: { title: '模拟成绩', requiresAuth: true },
     },
     {
+      path: '/exams/:id(\\d+)',
+      name: 'exam-detail',
+      component: () => import('../views/ExamDetailView.vue'),
+      meta: { title: '成绩详情', requiresAuth: true },
+    },
+    {
       path: '/models',
       name: 'models',
       component: () => import('../views/ModelsView.vue'),
@@ -135,6 +141,12 @@ const router = createRouter({
       name: 'grading',
       component: () => import('../views/GradingView.vue'),
       meta: { title: '教师批改', requiresAuth: true },
+    },
+    {
+      path: '/grading/students',
+      name: 'grading-students',
+      component: () => import('../views/StudentScoresView.vue'),
+      meta: { title: '学生成绩', requiresAuth: true },
     },
     {
       path: '/quality',

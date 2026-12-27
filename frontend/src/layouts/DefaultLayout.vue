@@ -51,6 +51,7 @@ const navGroups = [
     items: [
       { path: '/teacher', label: '教师工作台' },
       { path: '/grading', label: '教师批改' },
+      { path: '/grading/students', label: '学生成绩' },
       { path: '/classes', label: '班级作业' },
       { path: '/schools', label: '校本题库' },
       { path: '/imports', label: '题目导入' },

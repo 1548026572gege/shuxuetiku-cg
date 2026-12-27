@@ -227,6 +227,7 @@ onMounted(async () => {
         </p>
         <p class="muted small">演示环境：暂不区分教师角色，所有登录用户均可批改</p>
       </div>
+      <RouterLink class="btn" to="/grading/students">学生成绩</RouterLink>
     </div>
 
     <section class="stat-grid">

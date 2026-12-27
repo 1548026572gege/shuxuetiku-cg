@@ -43,6 +43,17 @@ class GradeIn(BaseModel):
     comment: str | None = Field(default=None, max_length=2000)
 
 
+class StudentScoreItem(BaseModel):
+    """教师查看学生成绩时的学生条目。"""
+
+    user_id: int
+    name: str
+    username: str
+    record_count: int
+    pending_count: int
+    last_submitted_at: datetime | None = None
+
+
 class GradeResult(BaseModel):
     """批改结果。"""
 

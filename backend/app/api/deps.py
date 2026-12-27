@@ -31,3 +31,14 @@ def require_user(user: User | None = Depends(optional_user)) -> User:
 
 def require_user_id(user: User = Depends(require_user)) -> int:
     return user.id
+
+
+# 可查看他人成绩与批改记录的角色
+TEACHER_ROLES = ("teacher", "admin")
+
+
+def require_teacher(user: User = Depends(require_user)) -> User:
+    """教师/管理员专用接口：学生账号调用返回 403。"""
+    if user.role not in TEACHER_ROLES:
+        raise HTTPException(status_code=403, detail="仅教师账号可使用该功能")
+    return user

@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
 import type { ExamRecord } from '../api/types'
+import { useAuthStore } from '../stores/auth'
 
 const records = ref<ExamRecord[]>([])
 const loading = ref(true)
 const error = ref('')
+
+const auth = useAuthStore()
+// 教师可直接切到「学生成绩」按学生查看整卷
+const isTeacher = computed(() => ['teacher', 'admin'].includes(auth.user?.role ?? ''))
 
 function formatDuration(seconds: number | null): string {
   if (!seconds) return '—'
@@ -28,14 +33,23 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h1 class="page-title">模拟成绩</h1>
-        <p class="page-subtitle">整卷限时模拟的客观题得分与用时（解答题不自动计分）</p>
+        <p class="page-subtitle">整卷模拟得分与用时，解答题批改后计入总分</p>
       </div>
-      <RouterLink class="btn btn-primary" to="/papers">去选一套卷</RouterLink>
+      <div class="row gap-8">
+        <RouterLink v-if="isTeacher" class="btn" to="/grading/students">学生成绩</RouterLink>
+        <RouterLink class="btn btn-primary" to="/papers">去选一套卷</RouterLink>
+      </div>
     </div>
 
     <p v-if="loading" class="loading">正在加载成绩…</p>
     <p v-else-if="error" class="empty">加载失败：{{ error }}</p>
-    <p v-else-if="!records.length" class="empty">还没有模拟成绩，先到真题卷库选择一套试卷开始限时模拟</p>
+    <p v-else-if="!records.length" class="empty">
+      还没有模拟成绩，先到真题卷库选择一套试卷开始限时模拟
+      <template v-if="isTeacher">
+        ；教师想查看学生的整卷成绩与逐题批改，请到
+        <RouterLink class="detail-link" to="/grading/students">学生成绩</RouterLink>
+      </template>
+    </p>
 
     <div v-else class="card records-card">
       <table class="records-table">
@@ -43,7 +57,7 @@ onMounted(async () => {
           <tr>
             <th>时间</th>
             <th>试卷</th>
-            <th>客观题得分</th>
+            <th>得分</th>
             <th>用时</th>
             <th>操作</th>
           </tr>
@@ -58,8 +72,9 @@ onMounted(async () => {
             </td>
             <td>{{ formatDuration(record.duration) }}</td>
             <td>
+              <RouterLink class="detail-link" :to="`/exams/${record.id}`">查看详情</RouterLink>
               <RouterLink
-                class="detail-link"
+                class="detail-link secondary"
                 :to="`/papers/real?year=${record.year}&paper=${encodeURIComponent(record.paper ?? '')}&version=analysis`"
               >
                 看解析
@@ -108,5 +123,10 @@ onMounted(async () => {
 
 .detail-link {
   color: var(--c-primary);
+}
+
+.detail-link.secondary {
+  margin-left: 12px;
+  color: var(--c-muted);
 }
 </style>

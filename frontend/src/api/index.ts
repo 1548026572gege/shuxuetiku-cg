@@ -24,6 +24,7 @@ import type {
   Curve,
   Dictionaries,
   DifficultySuggestion,
+  ExamDetail,
   ExamRecord,
   ExamResult,
   FavoriteItem,
@@ -60,6 +61,7 @@ import type {
   SchoolImportResult,
   SchoolSummary,
   StatsOverview,
+  StudentScoreItem,
   StudyPlan,
   TopicSummary,
   TopListsOut,
@@ -185,6 +187,16 @@ export const api = {
   }) => http.post<ExamResult>('/exams/submit', payload).then((r) => r.data),
 
   listExamRecords: () => http.get<ExamRecord[]>('/exams/records').then((r) => r.data),
+
+  // 成绩详情：逐题作答原文、得分与评语
+  getExamRecord: (recordId: number) =>
+    http.get<ExamDetail>(`/exams/records/${recordId}`).then((r) => r.data),
+
+  // 教师查看学生成绩：学生列表与该生整卷成绩
+  getGradingStudents: () => http.get<StudentScoreItem[]>('/grading/students').then((r) => r.data),
+
+  getStudentRecords: (studentId: number) =>
+    http.get<ExamRecord[]>(`/grading/students/${studentId}/records`).then((r) => r.data),
 
   getDictionaries: () => http.get<Dictionaries>('/meta/dictionaries').then((r) => r.data),
 

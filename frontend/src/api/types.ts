@@ -508,6 +508,47 @@ export interface ExamRecord {
   created_at: string
 }
 
+// 成绩详情：逐题的作答原文、得分与批改意见
+export interface ExamDetailItem {
+  answer_id: number
+  question_id: number
+  code: string
+  question_type: number
+  type_label: string
+  stem: string
+  user_answer: string | null
+  standard_answer: string | null
+  analysis: string | null
+  is_correct: boolean | null
+  score: number | null
+  max_score: number
+  // auto 自动判分 / pending 待批改 / graded 已批改
+  status: 'auto' | 'pending' | 'graded'
+  comment: string | null
+  grader_name: string | null
+  reviewed_at: string | null
+  image_urls: string[]
+}
+
+export interface ExamDetail {
+  record: ExamRecord
+  objective_count: number
+  correct_count: number
+  graded_count: number
+  pending_count: number
+  items: ExamDetailItem[]
+}
+
+// 教师查看学生成绩：学生条目
+export interface StudentScoreItem {
+  user_id: number
+  name: string
+  username: string
+  record_count: number
+  pending_count: number
+  last_submitted_at: string | null
+}
+
 export interface BlueprintColumn {
   question_type: number
   label: string
