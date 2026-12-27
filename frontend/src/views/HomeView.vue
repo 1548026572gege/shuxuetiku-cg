@@ -391,4 +391,16 @@ onMounted(async () => {
     max-width: 360px;
   }
 }
+
+@media (max-width: 480px) {
+  /* 窄屏标题按屏幕宽度收缩，避免「以真题为根，以母题为纲」超出一行造成横向滚动 */
+  .hero-title {
+    font-size: 24px;
+    line-height: 1.45;
+  }
+
+  .hero-actions {
+    flex-wrap: wrap;
+  }
+}
 </style>

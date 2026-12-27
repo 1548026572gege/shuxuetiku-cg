@@ -84,6 +84,8 @@ function isActive(path: string): boolean {
 }
 
 const openMenu = ref<string | null>(null)
+// 移动端「更多」抽屉
+const drawerOpen = ref(false)
 
 function toggle(label: string) {
   openMenu.value = openMenu.value === label ? null : label
@@ -96,7 +98,10 @@ function onDocumentClick(event: MouseEvent) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') openMenu.value = null
+  if (event.key === 'Escape') {
+    openMenu.value = null
+    drawerOpen.value = false
+  }
 }
 
 onMounted(() => {
@@ -114,6 +119,7 @@ watch(
   () => route.fullPath,
   () => {
     openMenu.value = null
+    drawerOpen.value = false
   },
 )
 
@@ -122,6 +128,19 @@ function groupActive(label: string): boolean {
   return group ? group.items.some((item) => isActive(item.path)) : false
 }
 
+// 移动端底部标签：最常用的四个一级入口 + 「更多」抽屉
+const mobileTabs = [
+  { path: '/', label: '首页' },
+  { path: '/questions', label: '题库' },
+  { path: '/recommend', label: '推荐' },
+  { path: '/wrong', label: '错题' },
+]
+
+// 抽屉里只列出与当前角色相关的入口
+function goFromDrawer(path: string) {
+  drawerOpen.value = false
+  router.push(path)
+}
 const userLabel = computed(() => auth.user?.nickname || auth.user?.username || '')
 </script>
 
@@ -225,6 +244,78 @@ const userLabel = computed(() => auth.user?.nickname || auth.user?.username || '
         </p>
       </div>
     </footer>
+
+    <!-- 移动端底部标签栏 -->
+    <nav class="mobile-tabbar">
+      <RouterLink
+        v-for="tab in mobileTabs"
+        :key="tab.path"
+        :to="tab.path"
+        class="tab-item"
+        :class="{ active: isActive(tab.path) }"
+      >
+        {{ tab.label }}
+      </RouterLink>
+      <button type="button" class="tab-item" :class="{ active: drawerOpen }" @click="drawerOpen = true">
+        更多
+      </button>
+    </nav>
+
+    <!-- 移动端「更多」抽屉：全部分类入口与账户操作 -->
+    <div v-if="drawerOpen" class="drawer-mask" @click.self="drawerOpen = false">
+      <div class="drawer-sheet">
+        <div class="drawer-head">
+          <span class="drawer-title">全部功能</span>
+          <button type="button" class="drawer-close" @click="drawerOpen = false">关闭</button>
+        </div>
+
+        <template v-if="auth.isLoggedIn">
+          <div class="drawer-user">
+            <span class="chip">{{ userLabel }}</span>
+            <span class="muted small">目标 {{ auth.user?.target_score ?? 120 }} 分</span>
+            <span class="spacer"></span>
+            <button type="button" class="drawer-logout" @click="logout(); drawerOpen = false">
+              退出登录
+            </button>
+          </div>
+        </template>
+        <RouterLink v-else class="drawer-login" to="/login" @click="drawerOpen = false">
+          登录 / 注册
+        </RouterLink>
+
+        <section v-for="group in navGroups" :key="group.label" class="drawer-group">
+          <h3 class="drawer-group-title">{{ group.label }}</h3>
+          <div class="drawer-grid">
+            <button
+              v-for="item in group.items"
+              :key="item.path"
+              type="button"
+              class="drawer-item"
+              :class="{ active: isActive(item.path) }"
+              @click="goFromDrawer(item.path)"
+            >
+              {{ item.label }}
+            </button>
+          </div>
+        </section>
+
+        <section class="drawer-group">
+          <h3 class="drawer-group-title">账户</h3>
+          <div class="drawer-grid">
+            <button
+              v-for="item in accountItems"
+              :key="item.path"
+              type="button"
+              class="drawer-item"
+              :class="{ active: isActive(item.path) }"
+              @click="goFromDrawer(item.path)"
+            >
+              {{ item.label }}
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -494,24 +585,182 @@ const userLabel = computed(() => auth.user?.nickname || auth.user?.username || '
   line-height: 1.6;
 }
 
+/* 移动端底部标签栏与「更多」抽屉默认隐藏，窄屏时展示 */
+.mobile-tabbar {
+  display: none;
+}
+
 @media (max-width: 860px) {
   .header-inner {
     height: auto;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     padding-top: 10px;
     padding-bottom: 8px;
     gap: 8px;
   }
 
-  .main-nav {
-    order: 3;
-    width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
+  /* 窄屏收起顶部横向导航与账户下拉，改由底部标签栏 + 抽屉承载 */
+  .main-nav,
+  .header-meta {
+    display: none;
   }
 
-  .main-nav::-webkit-scrollbar {
+  .brand-text small {
     display: none;
+  }
+
+  .site-main {
+    padding-bottom: 68px;
+  }
+
+  .site-footer {
+    padding-bottom: 84px;
+  }
+
+  .mobile-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--c-line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .tab-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 54px;
+    font-size: 13px;
+    color: var(--c-ink-soft);
+    border: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .tab-item.active {
+    color: var(--c-primary);
+    font-weight: 600;
+  }
+
+  .tab-item.active::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 22px;
+    height: 3px;
+    border-radius: 0 0 2px 2px;
+    background: var(--c-accent);
+  }
+
+  .drawer-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(18, 32, 48, 0.42);
+  }
+
+  .drawer-sheet {
+    width: 100%;
+    max-height: 82vh;
+    overflow-y: auto;
+    padding: 16px 18px calc(20px + env(safe-area-inset-bottom));
+    background: #fff;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -12px 32px rgba(18, 32, 48, 0.18);
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .drawer-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .drawer-close {
+    border: none;
+    background: transparent;
+    color: var(--c-muted);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .drawer-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    border-radius: 10px;
+    background: #f6f8fb;
+  }
+
+  .drawer-logout {
+    border: none;
+    background: transparent;
+    color: #b4432f;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .drawer-login {
+    display: block;
+    padding: 12px;
+    margin-bottom: 14px;
+    text-align: center;
+    border-radius: 10px;
+    background: var(--c-primary);
+    color: #fff;
+    font-size: 14px;
+  }
+
+  .drawer-group {
+    margin-bottom: 14px;
+  }
+
+  .drawer-group-title {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--c-muted);
+  }
+
+  .drawer-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .drawer-item {
+    padding: 11px 6px;
+    font-size: 13px;
+    color: var(--c-ink-soft);
+    background: #f6f8fb;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .drawer-item.active {
+    color: var(--c-primary);
+    font-weight: 600;
+    border-color: var(--c-primary);
+    background: var(--c-primary-soft);
   }
 }
 </style>
