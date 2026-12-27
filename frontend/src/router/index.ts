@@ -185,6 +185,12 @@ const router = createRouter({
       meta: { title: '学校详情', requiresAuth: true },
     },
     {
+      path: '/pricing',
+      name: 'pricing',
+      component: () => import('../views/PricingView.vue'),
+      meta: { title: '套餐与额度' },
+    },
+    {
       path: '/plan',
       name: 'plan',
       component: () => import('../views/PlanView.vue'),

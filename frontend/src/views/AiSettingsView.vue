@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
-import type { AiProvider, AiSetting } from '../api/types'
+import type { AiProvider, AiSetting, MyBilling } from '../api/types'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -24,6 +24,13 @@ const form = ref({
 
 // 已保存的配置（用于展示当前生效的模型与掩码 Key）
 const saved = ref<AiSetting | null>(null)
+
+// 当前套餐与 AI 额度：读取失败时静默，不影响设置页主功能
+const billing = ref<MyBilling | null>(null)
+
+const aiQuota = computed(
+  () => billing.value?.quotas.find((item) => item.feature === 'ai') ?? null,
+)
 
 const isCustom = computed(() => form.value.provider === 'custom')
 const currentProvider = computed(
@@ -57,6 +64,11 @@ async function load() {
       if (!setting.model && !setting.base_url) {
         const preset = providers.value.find((item) => item.key === setting.provider)
         if (preset) pickProvider(preset)
+      }
+      try {
+        billing.value = await api.getMyBilling()
+      } catch {
+        billing.value = null
       }
     }
   } catch (err) {
@@ -126,6 +138,19 @@ onMounted(load)
     <p v-else-if="error" class="empty">加载失败：{{ error }}</p>
 
     <template v-else>
+      <div v-if="auth.isLoggedIn && billing" class="card card-pad quota-banner">
+        <span class="chip chip-primary">当前套餐：{{ billing.plan.name }}</span>
+        <span v-if="aiQuota" class="muted small">
+          AI 额度：{{
+            aiQuota.limit < 0
+              ? `已用 ${aiQuota.used} 次 · 不限`
+              : `${aiQuota.used}/${aiQuota.limit}（剩余 ${aiQuota.remaining} 次）`
+          }}
+        </span>
+        <span class="spacer"></span>
+        <RouterLink class="quota-link" to="/pricing">查看套餐</RouterLink>
+      </div>
+
       <section v-if="!auth.isLoggedIn" class="card card-pad login-tip">
         <h2 class="mini-title">请先登录后配置</h2>
         <p class="muted small">
@@ -237,6 +262,24 @@ onMounted(load)
 </template>
 
 <style scoped>
+.quota-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 12px 18px;
+}
+
+.quota-link {
+  color: var(--c-primary);
+  font-size: 13px;
+}
+
+.quota-link:hover {
+  text-decoration: underline;
+}
+
 .provider-head {
   margin-top: 8px;
 }

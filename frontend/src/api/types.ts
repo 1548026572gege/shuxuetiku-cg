@@ -1072,6 +1072,47 @@ export interface TopListsOut {
   wrong_top: WrongTopItem[]
 }
 
+// 套餐与额度：价格按分返回，额度 -1 表示不限
+export interface PlanItem {
+  id: number
+  code: string
+  name: string
+  price_cents: number
+  period_days: number
+  features: string[]
+  quotas: Record<string, number>
+  sort_order: number
+  active: boolean
+}
+
+export interface SubscriptionItem {
+  id: number
+  plan_id: number
+  // active / expired / canceled
+  status: string
+  started_at: string | null
+  expires_at: string | null
+  created_at: string | null
+}
+
+export interface QuotaItem {
+  feature: string
+  label: string
+  used: number
+  // -1 表示不限
+  limit: number
+  // 不限时为 -1
+  remaining: number
+}
+
+export interface MyBilling {
+  plan: PlanItem
+  // 免费版没有订阅记录
+  subscription: SubscriptionItem | null
+  quotas: QuotaItem[]
+  expires_at: string | null
+}
+
 // 知识追踪：单个 level3 考点的 BKT 掌握状态
 export interface TracingStateItem {
   kp_id: number

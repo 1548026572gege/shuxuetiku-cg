@@ -36,8 +36,16 @@ from app.services.ai import (
     solve_question,
     test_setting,
 )
+from app.services.billing import consume, quota_message
 
 router = APIRouter()
+
+
+def _consume_ai_quota(db: Session, user_id: int) -> None:
+    """真正调用模型前先计次；额度用完抛 429（未配置模型时已在前一步 400 返回）。"""
+    allowed, used, limit, _ = consume(db, user_id, "ai")
+    if not allowed:
+        raise HTTPException(status_code=429, detail=quota_message("ai", used, limit))
 
 
 def _get_setting(db: Session, user_id: int) -> UserAiSetting | None:
@@ -125,6 +133,8 @@ def grade(
     setting = _get_setting(db, user_id)
     if setting is None or not setting.api_key:
         raise HTTPException(status_code=400, detail="请先在 AI 设置页配置模型")
+    # 校验都通过、确定要真的调模型时才计次
+    _consume_ai_quota(db, user_id)
     try:
         result = grade_answer(question, payload.answer, payload.max_score, setting)
     except RuntimeError as exc:
@@ -166,6 +176,7 @@ def solve(
 ) -> AiSolveOut:
     question = _require_question(db, question_id)
     setting = _require_setting(db, user_id)
+    _consume_ai_quota(db, user_id)
     try:
         analysis = solve_question(question, setting)
     except RuntimeError as exc:
@@ -194,6 +205,7 @@ def variant(
 ) -> AiVariantOut:
     question = _require_question(db, question_id)
     setting = _require_setting(db, user_id)
+    _consume_ai_quota(db, user_id)
     try:
         items = generate_variant(question, payload.count, setting)
     except RuntimeError as exc:

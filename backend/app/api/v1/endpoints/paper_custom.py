@@ -23,6 +23,7 @@ from app.schemas.paper import (
 )
 from app.services.answer_sheet import build_answer_sheet
 from app.services.blueprint import build_blueprint
+from app.services.billing import consume, quota_message
 from app.services.paper import assemble_draft, create_paper, load_paper, recalc_paper
 from app.services.paper_export import VERSION_LABELS, build_paper_html
 from app.services.paper_latex import build_latex, compile_latex, tectonic_path
@@ -183,13 +184,18 @@ def export_paper_latex_pdf(
     paper_id: int,
     version: str = Query("question", pattern="^(question|answer|analysis)$"),
     db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
 ) -> Response:
+    paper = _ensure_paper(db, paper_id)
+    # 编译前按导出额度计次（试卷不存在时已先返回 404）
+    allowed, used, limit, _ = consume(db, user_id, "export")
+    if not allowed:
+        raise HTTPException(status_code=429, detail=quota_message("export", used, limit))
     if tectonic_path() is None:
         raise HTTPException(
             status_code=503,
             detail="未找到 Tectonic，请先安装并配置 APP_TECTONIC_PATH（见部署文档 8.8）",
         )
-    paper = _ensure_paper(db, paper_id)
     tex, assets = build_latex(db, paper, version)
     try:
         content = compile_latex(tex, assets)
