@@ -1,12 +1,14 @@
 """给题目挂三维几何图形（Three.js 数据规范）的试点数据。
 
-按题号挑了三道立体几何题，覆盖点、线段、多边形、球、圆锥与角度标注：
+按题号挑了三道立体几何题，覆盖点、线段、多边形、球、圆锥、角度标注、可拖动顶点、
+向量箭头与二面角标注：
 1. 1982-全国卷文-06（正方体 ABCD-A₁B₁C₁D₁ 与异面直线 A₁B、B₁C 所成角）：
-   8 个顶点、12 条棱，两条异面直线用高亮色；
+   8 个可拖动顶点、12 条引用顶点 id 的棱，两条异面直线用带标签的高亮向量；
 2. 2019-全国I卷理-12（三棱锥 P-ABC 的四个顶点都在球 O 上）：
-   4 个顶点、6 条棱，半透明外接球（球心按四点等距计算）；
+   4 个可拖动顶点、6 条引用顶点 id 的棱，半透明外接球的球心引用不可拖动的点 O；
 3. 1952-全国卷-11（直圆锥底面半径 3、斜高 5，即高 4）：
-   底面圆用 24 边形近似、一条高亮母线与虚线轴，半透明锥体，并标注半顶角。
+   底面圆用 24 边形近似、一条高亮母线与虚线轴，半透明锥体，标注半顶角，
+   另加一个演示性的二面角标注（平面过顶点与一条直径，与底面沿直径成 90°）。
 
 用法：python scripts/seed_geometry3d.py   （幂等，重复执行覆盖同题数据）
 规范见 docs/部署文档 8.10。
@@ -45,7 +47,7 @@ def circle_points(radius: float, height: float, segments: int = 24) -> list[list
 
 
 def cube_spec() -> dict:
-    """棱长 2、中心在原点的正方体；y 轴竖直向上。"""
+    """棱长 2、中心在原点的正方体；y 轴竖直向上，8 个顶点均可拖动。"""
     vertices = {
         "A": [-1, -1, -1],
         "B": [1, -1, -1],
@@ -71,17 +73,24 @@ def cube_spec() -> dict:
         ("DD1", "D", "D1"),
     ]
     elements: list[dict] = [
-        {"type": "point", "id": name, "pos": pos, "label": name.replace("1", "₁")}
+        {
+            "type": "point",
+            "id": name,
+            "pos": pos,
+            "label": name.replace("1", "₁"),
+            "draggable": True,
+        }
         for name, pos in vertices.items()
     ]
+    # 棱直接写顶点 id，拖动顶点时棱线跟着变形
     elements += [
-        {"type": "segment", "id": f"edge-{edge}", "from": vertices[start], "to": vertices[end]}
+        {"type": "segment", "id": f"edge-{edge}", "from": start, "to": end}
         for edge, start, end in edges
     ]
-    # 异面直线 A₁B 与 B₁C：都用高亮色，问的正是这两条直线所成的角（60°）
+    # 异面直线 A₁B 与 B₁C：问的正是这两条直线所成的角（60°），用带箭头的向量表示
     elements += [
-        {"type": "segment", "id": "skew-A1B", "from": vertices["A1"], "to": vertices["B"], "color": ACCENT},
-        {"type": "segment", "id": "skew-B1C", "from": vertices["B1"], "to": vertices["C"], "color": ACCENT},
+        {"type": "vector", "id": "skew-A1B", "from": "A1", "to": "B", "label": "A₁B", "color": ACCENT},
+        {"type": "vector", "id": "skew-B1C", "from": "B1", "to": "C", "label": "B₁C", "color": ACCENT},
     ]
     return {"boundingbox": {"x": 2, "y": 2, "z": 2}, "height": 420, "elements": elements}
 
@@ -95,25 +104,33 @@ def tetra_sphere_spec() -> dict:
     c = [round(-base_radius * math.cos(math.pi / 6), 4), 0.0, round(base_radius * math.sin(math.pi / 6), 4)]
     height = 2.6
     p = [0.0, height, 0.0]
-    positions = {"P": p, "A": a, "B": b, "C": c}
     # 顶点在底面的投影即底面外心，外接球心在轴上：y0 = (h² - R²) / (2h)
     center_y = round((height**2 - base_radius**2) / (2 * height), 4)
     radius = round(height - center_y, 4)
     elements: list[dict] = [
-        {"type": "point", "id": "P", "pos": p, "label": "P"},
-        {"type": "point", "id": "A", "pos": a, "label": "A"},
-        {"type": "point", "id": "B", "pos": b, "label": "B"},
-        {"type": "point", "id": "C", "pos": c, "label": "C"},
-        {"type": "sphere", "id": "circumsphere", "center": [0.0, center_y, 0.0], "radius": radius, "opacity": 0.12, "wireframe": True},
-        {"type": "label", "pos": [0.0, center_y, round(-radius * 0.55, 4)], "text": "O"},
+        {"type": "point", "id": "P", "pos": p, "label": "P", "draggable": True},
+        {"type": "point", "id": "A", "pos": a, "label": "A", "draggable": True},
+        {"type": "point", "id": "B", "pos": b, "label": "B", "draggable": True},
+        {"type": "point", "id": "C", "pos": c, "label": "C", "draggable": True},
+        # 球心 O 只提供坐标给 sphere.center 引用，本身不可拖动
+        {"type": "point", "id": "O", "pos": [0.0, center_y, 0.0], "label": "O", "draggable": False},
+        {
+            "type": "sphere",
+            "id": "circumsphere",
+            "center": "O",
+            "radius": radius,
+            "opacity": 0.12,
+            "wireframe": True,
+        },
     ]
+    # 六条棱引用顶点 id，拖动顶点时棱线联动
     for start, end in (("P", "A"), ("P", "B"), ("P", "C"), ("A", "B"), ("B", "C"), ("C", "A")):
         elements.append(
             {
                 "type": "segment",
                 "id": f"edge-{start}{end}",
-                "from": positions[start],
-                "to": positions[end],
+                "from": start,
+                "to": end,
             }
         )
     return {"boundingbox": {"x": 3, "y": 3, "z": 3}, "height": 420, "elements": elements}
@@ -126,13 +143,18 @@ def cone_spec() -> dict:
     elements: list[dict] = [
         {"type": "polygon", "id": "base-circle", "points": circle_points(base_radius, 0.0), "opacity": 0.1},
         {"type": "cone", "id": "cone-body", "center": [0.0, 0.0, 0.0], "radius": base_radius, "height": height},
-        {"type": "segment", "id": "generatrix", "from": [base_radius, 0.0, 0.0], "to": [0.0, height, 0.0], "color": ACCENT},
-        {"type": "segment", "id": "axis", "from": [0.0, 0.0, 0.0], "to": [0.0, height, 0.0], "dashed": True, "color": ACCENT},
+        {"type": "point", "id": "V", "pos": [0.0, height, 0.0], "label": "P"},
         {"type": "point", "id": "M", "pos": [base_radius, 0.0, 0.0], "label": "M"},
-        {"type": "label", "pos": [0.0, height + 0.55, 0.0], "text": "P"},
+        {"type": "point", "id": "A", "pos": [-base_radius, 0.0, 0.0], "label": "A"},
+        # 底面上的辅助点 D，只用于确定二面角的第二个面（底面）
+        {"type": "point", "id": "D", "pos": [0.0, 0.0, -base_radius]},
         {"type": "label", "pos": [0.0, 0.0, 0.6], "text": "O"},
+        {"type": "segment", "id": "generatrix", "from": "M", "to": "V", "color": ACCENT},
+        {"type": "segment", "id": "axis", "from": [0.0, 0.0, 0.0], "to": "V", "dashed": True, "color": ACCENT},
         # 半顶角 ∠OPM：轴与母线的夹角（arctan(3/4) ≈ 36.87°）
         {"type": "angle", "id": "apex-angle", "points": [[0.0, 0.0, 0.0], [0.0, height, 0.0], [base_radius, 0.0, 0.0]]},
+        # 演示性二面角：平面 VMA 与底面沿直径 MA 所成的角（90°），并非半顶角
+        {"type": "dihedral", "id": "base-dihedral", "points": ["V", "M", "A", "D"]},
     ]
     return {"boundingbox": {"x": 6, "y": 4, "z": 6}, "axis": True, "height": 420, "elements": elements}
 
