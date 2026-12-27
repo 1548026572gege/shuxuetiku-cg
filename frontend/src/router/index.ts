@@ -41,6 +41,18 @@ const router = createRouter({
       meta: { title: '题型专题' },
     },
     {
+      path: '/lessons',
+      name: 'lessons',
+      component: () => import('../views/CourseListView.vue'),
+      meta: { title: '专题课程' },
+    },
+    {
+      path: '/lessons/:kpId(\\d+)',
+      name: 'lesson-detail',
+      component: () => import('../views/CourseDetailView.vue'),
+      meta: { title: '专题课程' },
+    },
+    {
       path: '/papers',
       name: 'papers',
       component: () => import('../views/PapersView.vue'),

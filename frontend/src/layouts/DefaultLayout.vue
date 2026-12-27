@@ -26,6 +26,7 @@ const navGroups = [
       { path: '/recommend', label: '智能推荐' },
       { path: '/knowledge', label: '知识体系' },
       { path: '/topics', label: '题型专题' },
+      { path: '/lessons', label: '专题课程' },
       { path: '/papers', label: '真题卷库' },
       { path: '/models', label: '母题变式' },
     ],

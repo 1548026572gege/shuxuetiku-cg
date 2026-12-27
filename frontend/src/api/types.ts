@@ -140,6 +140,77 @@ export interface TopicSummary {
   exam_frequency: string | null
 }
 
+// 专题课程：考点定位信息 + 是否已建课程
+export interface LessonSummary {
+  kp_id: number
+  kp_name: string
+  module_name: string | null
+  chapter_name: string | null
+  question_count: number
+  exam_frequency: string | null
+  has_lesson: boolean
+  updated_at: string | null
+}
+
+export interface LessonGroup {
+  module_id: number
+  module_name: string
+  items: LessonSummary[]
+}
+
+export interface LessonSection {
+  title: string
+  content: string
+}
+
+// 课程例题/变式：题目摘要 + 答案、解析与配图
+export interface LessonQuestion extends QuestionBrief {
+  answer: string
+  analysis: string | null
+  figure_urls: string[]
+}
+
+export interface RelatedKP {
+  kp_id: number
+  kp_name: string
+  question_count: number
+  has_lesson: boolean
+}
+
+export interface LessonDetail {
+  kp_id: number
+  kp_name: string
+  module_name: string | null
+  chapter_name: string | null
+  exam_frequency: string | null
+  // 该考点子树题量
+  practice_count: number
+  objectives: string | null
+  intro: string | null
+  sections: LessonSection[]
+  summary: string | null
+  status: string
+  updated_at: string | null
+  examples: LessonQuestion[]
+  variants: LessonQuestion[]
+  related_kps: RelatedKP[]
+}
+
+export interface LessonUpdateInput {
+  objectives?: string | null
+  intro?: string | null
+  sections?: LessonSection[] | null
+  example_ids?: number[] | null
+  variant_ids?: number[] | null
+  summary?: string | null
+  status?: string
+}
+
+// 保存结果：课程详情 + 被剔除的不存在题号
+export interface LessonSaveResult extends LessonDetail {
+  skipped_ids: number[]
+}
+
 export interface PaperGroup {
   year: number | null
   paper: string | null

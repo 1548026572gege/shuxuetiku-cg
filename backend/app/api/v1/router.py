@@ -12,6 +12,7 @@ from app.api.v1.endpoints import (
     importer,
     knowledge,
     learning,
+    lessons,
     meta,
     paper_custom,
     papers,
@@ -30,6 +31,7 @@ api_router.include_router(home.router, prefix="/home", tags=["首页"])
 api_router.include_router(questions.router, prefix="/questions", tags=["题库检索"])
 api_router.include_router(knowledge.router, prefix="/knowledge-points", tags=["知识体系"])
 api_router.include_router(topics.router, prefix="/topics", tags=["题型专题"])
+api_router.include_router(lessons.router, prefix="/lessons", tags=["专题课程"])
 api_router.include_router(paper_custom.router, prefix="/papers", tags=["组卷与导出"])
 api_router.include_router(papers.router, prefix="/papers", tags=["真题卷库"])
 api_router.include_router(learning.wrong_router, prefix="/wrong-questions", tags=["错题本"])

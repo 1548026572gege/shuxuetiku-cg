@@ -34,7 +34,10 @@ onMounted(async () => {
     <div class="page-head">
       <div>
         <h1 class="page-title">题型专题</h1>
-        <p class="page-subtitle">按“知识模块 + 解题方法 + 题目形态”组织，每个题型对应一组母题、变式与真题</p>
+        <p class="page-subtitle">
+          按“知识模块 + 解题方法 + 题目形态”组织，每个题型对应一组母题、变式与真题 ·
+          <RouterLink class="course-link" to="/lessons">按课程学习 → 专题课程</RouterLink>
+        </p>
       </div>
       <span class="muted small">共 {{ topics.length }} 个题型模型</span>
     </div>
@@ -78,6 +81,14 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.course-link {
+  color: var(--c-primary);
+}
+
+.course-link:hover {
+  text-decoration: underline;
 }
 
 .topic-group {

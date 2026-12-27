@@ -4,6 +4,7 @@ from app.models.content import ContentAudit, QuestionVersion
 from app.models.importer import ImportBatch, ImportItem
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, PaperRecord, StudyPlan, User, UserAnswer, WrongQuestion
+from app.models.lesson import TopicLesson
 from app.models.paper import Paper, PaperItem
 from app.models.question import Question, QuestionFigure, QuestionRelation, Tag
 
@@ -23,6 +24,7 @@ __all__ = [
     "PaperItem",
     "ContentAudit",
     "QuestionVersion",
+    "TopicLesson",
     "ImportBatch",
     "ImportItem",
     "UserAiSetting",

@@ -34,6 +34,10 @@ import type {
   ImportBatchDetail,
   ImportCommitResult,
   KPNode,
+  LessonDetail,
+  LessonGroup,
+  LessonSaveResult,
+  LessonUpdateInput,
   LiteracyList,
   MyGradeItem,
   PageResult,
@@ -138,6 +142,20 @@ export const api = {
 
   getTopics: (moduleId?: number) =>
     http.get<TopicSummary[]>('/topics', { params: moduleId ? { module_id: moduleId } : {} }).then((r) => r.data),
+
+  // 专题课程：列表按模块分组，详情含例题/变式与同章考点
+  getLessons: (moduleId?: number) =>
+    http.get<LessonGroup[]>('/lessons', { params: moduleId ? { module_id: moduleId } : {} }).then((r) => r.data),
+
+  getLesson: (kpId: number) => http.get<LessonDetail>(`/lessons/${kpId}`).then((r) => r.data),
+
+  saveLesson: (kpId: number, payload: LessonUpdateInput) =>
+    http.put<LessonSaveResult>(`/lessons/${kpId}`, payload).then((r) => r.data),
+
+  generateLesson: (kpId: number, overwrite = false) =>
+    http
+      .post<LessonDetail>(`/lessons/${kpId}/generate`, null, { params: { overwrite } })
+      .then((r) => r.data),
 
   getPapers: (year?: number) =>
     http.get<PaperGroup[]>('/papers', { params: year ? { year } : {} }).then((r) => r.data),
