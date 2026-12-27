@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import re
+
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -30,6 +32,17 @@ SHORT_ANALYSIS_MIN = 20
 RESIDUE_MARKERS = ("\\FigureLayoutDeclare", "{circlelist}", "{img/", "{[")
 # 题干提到配图的说法
 FIGURE_WORDS = ("如图", "图所示")
+# 上游把选项写成图片占位符时残留的文本，如 "[width=0.15 ]"
+IMAGE_PLACEHOLDER = re.compile(r"^\[[^\]]*\]$")
+# 源卷本身选项重复/缺失、需对照原件修正的题：暂不计入异常，避免反复报警
+OPTION_ANOMALY_EXCEPTIONS: dict[str, str] = {
+    "1986-广东卷理-25": "选项为图片且原图缺失（五选项题，答案为 E）",
+    "1995-全国卷理-14": "源卷 A/C 选项重复（均为 c(1-e)/(1-e cosθ)），待原件核对",
+    "2003-粤桂-10": "源卷 B/D 选项重复且无正确项，待原件核对",
+    "2007-四川卷理-01": "源卷 B/D 选项重复（均为 1），正确答案为 A",
+    "2010-安徽卷秋文-10": "源卷 A/B 选项重复（均为 3/18），待原件核对",
+    "2023-全国乙卷理-05": "源卷 A/D 选项重复（均为 1/2），答案与选项失配，待原件核对",
+}
 # 归一化题干/解析时去掉的空白字符（含全角空格与不换行空格）
 SPACE_CHARS = (" ", "\n", "\r", "\t", "\u3000", "\u00a0")
 # 难度与实测明显不符的判定：简单题正确率过低，难题正确率过高
@@ -221,20 +234,36 @@ def _paginate(db: Session, stmt, page: int, page_size: int, reason_of) -> dict:
     return {"items": items, "total": int(total), "page": page, "page_size": page_size}
 
 
-def _option_anomaly_reason(options: list | None) -> str | None:
-    """单选题选项异常：数量不为 4、文本为空或文本重复。"""
-    if not options:
-        return "缺少选项"
-    if len(options) != 4:
-        return f"选项数 {len(options)}（单选应为 4）"
+def _option_texts(options: list | None) -> list[str]:
     texts: list[str] = []
-    empty_keys: list[str] = []
-    for index, option in enumerate(options):
-        key = str(option.get("key") or chr(ord("A") + index)) if isinstance(option, dict) else ""
+    for option in options or []:
         text = str(option.get("text") or "").strip() if isinstance(option, dict) else str(option).strip()
-        if not text:
-            empty_keys.append(key)
-        texts.append("".join(text.split()))
+        texts.append(text)
+    return texts
+
+
+def _is_image_options(options: list | None, figure_urls: list[str]) -> bool:
+    """有配图且选项文本全为空或图片占位符时，视为「选项是图片」（三视图、图象选择题）。"""
+    if not figure_urls:
+        return False
+    texts = _option_texts(options)
+    return all(not text or IMAGE_PLACEHOLDER.match(text) for text in texts)
+
+
+def _option_anomaly_reason(options: list | None, image_options: bool = False) -> str | None:
+    """单选题选项异常：数量不为 4 或 5、文本为空或文本重复；选项为图片的题跳过。"""
+    if not options:
+        return None if image_options else "缺少选项"
+    if image_options:
+        return None
+    if len(options) not in (4, 5):
+        return f"选项数 {len(options)}（单选应为 4 或 5）"
+    texts = ["".join(text.split()) for text in _option_texts(options)]
+    empty_keys = [
+        str(options[index].get("key") or chr(ord("A") + index))
+        for index, text in enumerate(texts)
+        if not text
+    ]
     if empty_keys:
         return f"选项文本为空：{'、'.join(empty_keys)}"
     repeated = sorted({texts[index] for index in range(len(texts)) if texts.count(texts[index]) > 1})
@@ -255,9 +284,17 @@ def _option_anomaly(db: Session, page: int, page_size: int) -> dict:
         .where(Question.status == PUBLISHED, Question.question_type == 1)
         .order_by(Question.id)
     ).all()
+    figures: dict[int, list[str]] = {}
+    for question_id, url in db.execute(
+        select(QuestionFigure.question_id, QuestionFigure.url)
+    ).all():
+        figures.setdefault(question_id, []).append(url)
     items = []
     for question_id, code, stem, options in rows:
-        reason = _option_anomaly_reason(options)
+        if code in OPTION_ANOMALY_EXCEPTIONS:
+            continue
+        image_options = _is_image_options(options, figures.get(question_id, []))
+        reason = _option_anomaly_reason(options, image_options)
         if reason is None:
             continue
         items.append(

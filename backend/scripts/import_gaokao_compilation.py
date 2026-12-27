@@ -324,11 +324,37 @@ def clean_latex(tex: str, with_figure_note: bool = True) -> tuple[str, bool]:
 # ---------- 结构解析 ----------
 
 
+FIVE_MARK = re.compile(r"\s*\bfive\b", re.IGNORECASE)
+
+
+def extract_five_choices(stem: str) -> tuple[str, list[dict] | None]:
+    """提取 five{a}{b}{c}{d}{e}（1985 / 1986 广东卷的五选项写法）。"""
+    match = FIVE_MARK.search(stem)
+    if not match:
+        return stem, None
+    options: list[dict] = []
+    keys = "ABCDE"
+    pos = match.end()
+    while len(options) < 5:
+        while pos < len(stem) and stem[pos] in " \t\r\n":
+            pos += 1
+        if pos >= len(stem) or stem[pos] != "{":
+            break
+        content, pos = read_brace(stem, pos + 1)
+        text, _ = clean_latex(content, with_figure_note=False)
+        options.append({"key": keys[len(options)], "text": text})
+    if len(options) != 5:
+        return stem, None
+    rest = (stem[: match.start()] + " " + stem[pos:]).strip()
+    # 五个选项全为空说明选项是图片，只保留清理后的题干
+    return rest, (options if any(option["text"] for option in options) else None)
+
+
 def extract_choices(stem: str) -> tuple[str, list[dict] | None]:
     """提取 \\choices{a}{b}{c}{d} 选项，返回 (剩余题干, 选项)。"""
     idx = stem.find("\\choices")
     if idx < 0:
-        return stem, None
+        return extract_five_choices(stem)
     options: list[dict] = []
     pos = idx + len("\\choices")
     keys = "ABCDEF"
