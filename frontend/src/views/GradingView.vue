@@ -46,7 +46,8 @@ const historyLoading = ref(false)
 const historyError = ref('')
 
 // 每题的分数与评语草稿，按作答 id 存放
-const drafts = reactive<Record<number, { score: string; comment: string }>>({})
+// score 可能是字符串也可能是数字：type="number" 的输入框 v-model 会自动转成数字
+const drafts = reactive<Record<number, { score: string | number; comment: string }>>({})
 // 折叠状态：AI 批改建议、参考答案、解析
 const aiOpen = reactive<Record<number, boolean>>({})
 const answerOpen = reactive<Record<number, boolean>>({})
@@ -57,7 +58,7 @@ const historyPages = computed(() =>
   Math.max(1, Math.ceil(history.value.total / history.value.page_size)),
 )
 
-function draftOf(item: PendingGradeItem): { score: string; comment: string } {
+function draftOf(item: PendingGradeItem): { score: string | number; comment: string } {
   if (!drafts[item.answer_id]) drafts[item.answer_id] = { score: '', comment: '' }
   return drafts[item.answer_id]
 }
@@ -162,8 +163,10 @@ async function goHistoryPage(next: number) {
 async function submit(item: PendingGradeItem) {
   if (busyId.value !== null) return
   const draft = draftOf(item)
-  const score = Number(draft.score)
-  if (draft.score.trim() === '' || Number.isNaN(score)) {
+  // 输入框可能是数字态，统一按字符串取原始文本再转数字
+  const rawScore = String(draft.score ?? '').trim()
+  const score = Number(rawScore)
+  if (rawScore === '' || Number.isNaN(score)) {
     showNotice('请先填写分数', true)
     return
   }

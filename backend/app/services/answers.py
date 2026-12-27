@@ -61,7 +61,7 @@ def submit_answer(
         user_id=user_id,
         question_id=question.id,
         answer=answer,
-        is_correct=bool(final),
+        is_correct=final,
         duration=duration,
         mode=mode,
         image_urls=image_urls or [],

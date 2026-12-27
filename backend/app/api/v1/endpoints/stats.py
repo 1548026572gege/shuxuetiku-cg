@@ -32,6 +32,12 @@ def stats_overview(
     correct_total = db.execute(
         select(func.count(UserAnswer.id)).where(UserAnswer.user_id == user_id, UserAnswer.is_correct.is_(True))
     ).scalar_one()
+    # 正确率只按已判分的作答计算：解答题待批改时 is_correct 为空，不计入分母
+    judged_total = db.execute(
+        select(func.count(UserAnswer.id)).where(
+            UserAnswer.user_id == user_id, UserAnswer.is_correct.is_not(None)
+        )
+    ).scalar_one()
     wrong_total = db.execute(
         select(func.count(WrongQuestion.id)).where(WrongQuestion.user_id == user_id)
     ).scalar_one()
@@ -82,7 +88,7 @@ def stats_overview(
     return StatsOverview(
         answered_total=answered_total,
         correct_total=correct_total,
-        correct_rate=round(correct_total / answered_total * 100, 1) if answered_total else 0.0,
+        correct_rate=round(correct_total / judged_total * 100, 1) if judged_total else 0.0,
         wrong_total=wrong_total,
         wrong_unmastered=wrong_unmastered,
         favorite_total=favorite_total,

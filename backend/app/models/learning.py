@@ -41,8 +41,8 @@ class UserAnswer(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), index=True)
     question_id: Mapped[int] = mapped_column(ForeignKey("question.id", ondelete="CASCADE"), index=True)
     answer: Mapped[str | None] = mapped_column(Text)
-    # 解答题待人工批改时无对错可言，存 NULL
-    is_correct: Mapped[bool | None] = mapped_column(Boolean, default=False, index=True)
+    # 解答题待人工批改时无对错可言，存 NULL（不能给默认值，否则 None 会被写成 False）
+    is_correct: Mapped[bool | None] = mapped_column(Boolean, index=True)
     duration: Mapped[int | None] = mapped_column(Integer)  # 用时（秒）
     mode: Mapped[str] = mapped_column(String(16), default="practice")  # practice/exam/review
     # 整卷作答所属的成绩记录（练习作答为 NULL）

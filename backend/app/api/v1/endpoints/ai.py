@@ -152,6 +152,11 @@ def grade(
         refund(db, ledger, "AI 批改失败自动退回")
         raise HTTPException(status_code=502, detail=friendly_error(str(exc))) from exc
 
+    # 模型没给出可解析的结果（分数、得分点、错因、建议全空）时不收费
+    if result["score"] is None and not (result["points"] or result["mistakes"] or result["suggestion"]):
+        refund(db, ledger, "AI 批改未返回有效结果自动退回")
+        raise HTTPException(status_code=502, detail="模型未返回有效批改结果，已退回本次扣费，请重试")
+
     # 批改结果进入审核队列，等待教师复核
     db.add(
         ContentAudit(
@@ -195,6 +200,11 @@ def solve(
         refund(db, ledger, "AI 解析失败自动退回")
         raise HTTPException(status_code=502, detail=friendly_error(str(exc))) from exc
 
+    # 空文本同样不该收费
+    if not (analysis or "").strip():
+        refund(db, ledger, "AI 解析未返回内容自动退回")
+        raise HTTPException(status_code=502, detail="模型未返回解析内容，已退回本次扣费，请重试")
+
     # 解析先进审核队列，教师通过后再写入题目
     audit = ContentAudit(
         question_id=question.id,
@@ -224,6 +234,11 @@ def variant(
     except RuntimeError as exc:
         refund(db, ledger, "AI 变式生成失败自动退回")
         raise HTTPException(status_code=502, detail=friendly_error(str(exc))) from exc
+
+    # 一道变式都没生成出来时退回
+    if not items:
+        refund(db, ledger, "AI 变式未返回内容自动退回")
+        raise HTTPException(status_code=502, detail="模型未返回变式题，已退回本次扣费，请重试")
 
     # 每道变式单独入队，首行标注序号便于教师区分
     audit_ids: list[int] = []
