@@ -349,8 +349,12 @@ def scan_blocks(raw: str):
 
     部分源文件把 answer / solution 环境嵌在 problem 环境内部，题干截到嵌套块的
     起始位置为止，让嵌套块随后单独产出，否则解析会把解析内容并进题干。
+    2021 年部分试卷改用 \\solution{...} 宏书写解析（不带环境标签），同样按块产出。
     """
-    token = re.compile(r"\\(chapter)\{|\\(section)\{|\\begin\{(problem|answer|solution)\}")
+    token = re.compile(
+        r"\\(chapter)\{|\\(section)\{|\\begin\{(problem|answer|solution)\}|"
+        r"\\(solution)(?![A-Za-z])\s*\{"
+    )
     pos = 0
     while True:
         m = token.search(raw, pos)
@@ -362,6 +366,9 @@ def scan_blocks(raw: str):
         elif m.group(2) == "section":
             title, pos = read_brace(raw, m.end())
             yield "section", title
+        elif m.group(4) == "solution":
+            body, pos = read_brace(raw, m.end())
+            yield "solution", body
         else:
             name = m.group(3)
             end_tag = f"\\end{{{name}}}"
