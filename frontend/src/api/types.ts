@@ -1072,45 +1072,104 @@ export interface TopListsOut {
   wrong_top: WrongTopItem[]
 }
 
-// 套餐与额度：价格按分返回，额度 -1 表示不限
-export interface PlanItem {
-  id: number
+// 套餐与按量计费：四个版本统一预充值、按量扣费（金额单位：元）
+export interface WalletItemPrice {
   code: string
   name: string
-  price_cents: number
-  period_days: number
-  features: string[]
-  quotas: Record<string, number>
-  sort_order: number
-  active: boolean
+  unit: string
+  group: string
+  price: number
 }
 
-export interface SubscriptionItem {
+export interface WalletPlan {
+  code: string
+  name: string
+  tagline: string
+  // 开通赠送的体验金
+  gift: number
+  min_recharge: number
+  // 余额提醒阈值
+  threshold: number
+  // 测试版单日调用上限，其他版本为 null
+  daily_limit: number | null
+  features: string[]
+  sort: number
+  items: WalletItemPrice[]
+}
+
+export interface WalletPriceMatrixItem {
+  code: string
+  name: string
+  unit: string
+  group: string
+  // 各版本单价，null 表示该版本未开通
+  prices: Record<string, number | null>
+}
+
+export interface WalletPlans {
+  plans: WalletPlan[]
+  items: WalletPriceMatrixItem[]
+}
+
+export interface WalletLedgerEntry {
   id: number
-  plan_id: number
-  // active / expired / canceled
-  status: string
-  started_at: string | null
-  expires_at: string | null
+  // recharge / consume / refund / adjust
+  entry_type: string
+  entry_label: string
+  item_code: string | null
+  item_name: string | null
+  unit: string | null
+  quantity: number
+  unit_price: number
+  // 消费为负，充值 / 退回为正
+  amount: number
+  balance_after: number
+  related_type: string | null
+  related_id: number | null
+  note: string | null
   created_at: string | null
 }
 
-export interface QuotaItem {
-  feature: string
-  label: string
-  used: number
-  // -1 表示不限
-  limit: number
-  // 不限时为 -1
-  remaining: number
+export interface WalletInfo {
+  plan: { code: string; name: string; tagline: string }
+  balance: number
+  frozen: number
+  available: number
+  low_balance: boolean
+  threshold: number
+  min_recharge: number
+  // 测试版不可充值
+  rechargeable: boolean
+  daily_limit: number | null
+  daily_used: number
+  items: WalletItemPrice[]
+  recent: WalletLedgerEntry[]
 }
 
-export interface MyBilling {
-  plan: PlanItem
-  // 免费版没有订阅记录
-  subscription: SubscriptionItem | null
-  quotas: QuotaItem[]
-  expires_at: string | null
+export interface WalletLedgerPage {
+  total: number
+  page: number
+  page_size: number
+  items: WalletLedgerEntry[]
+}
+
+export interface WalletStatementItem {
+  item_code: string | null
+  item_name: string | null
+  unit: string | null
+  times: number
+  quantity: number
+  // 消费金额（负）
+  amount: number
+}
+
+export interface WalletStatement {
+  month: string
+  consumed: number
+  recharged: number
+  refunded: number
+  net: number
+  items: WalletStatementItem[]
 }
 
 // 知识追踪：单个 level3 考点的 BKT 掌握状态

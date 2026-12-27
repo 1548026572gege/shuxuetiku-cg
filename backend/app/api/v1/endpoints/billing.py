@@ -1,85 +1,99 @@
-"""套餐与额度接口：套餐列表、我的额度、开通与取消订阅。
+"""套餐与按量计费接口：套餐矩阵、我的钱包、充值、切换版本、流水与账单。
 
-演示实现：不接真实支付，提交即开通；取消只把订阅置 canceled，不做退款流程。
+演示实现：充值不接真实支付；扣费按版本单价从余额扣减并写流水。
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
-
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_user_id
 from app.db.base import get_db
-from app.models.billing import Plan, Subscription
-from app.schemas.billing import MyBillingOut, PlanOut, SubscribeIn
-from app.services.billing import my_billing
+from app.schemas.billing import (
+    ChangePlanIn,
+    LedgerPageOut,
+    PlansOut,
+    RechargeIn,
+    StatementOut,
+    WalletOut,
+)
+from app.services.billing import (
+    BillingError,
+    change_plan,
+    ledger_page,
+    plans_payload,
+    recharge,
+    statement,
+    wallet_payload,
+)
 
 router = APIRouter()
 
 
-def _active_subs(db: Session, user_id: int) -> list[Subscription]:
-    return db.execute(
-        select(Subscription)
-        .where(Subscription.user_id == user_id, Subscription.status == "active")
-        .order_by(Subscription.id.desc())
-    ).scalars().all()
+def _raise(exc: BillingError) -> None:
+    raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
 
-@router.get("/plans", response_model=list[PlanOut], summary="套餐列表（公开）")
-def list_plans(db: Session = Depends(get_db)) -> list[Plan]:
-    return db.execute(
-        select(Plan).where(Plan.active.is_(True)).order_by(Plan.sort_order, Plan.id)
-    ).scalars().all()
+@router.get("/plans", response_model=PlansOut, summary="套餐版本与计费单价（公开）")
+def list_plans() -> dict:
+    return plans_payload()
 
 
-@router.get("/me", response_model=MyBillingOut, summary="我的套餐与额度")
-def read_my_billing(
+@router.get("/me", response_model=WalletOut, summary="我的钱包与当前版本")
+def read_wallet(
     db: Session = Depends(get_db),
     user_id: int = Depends(require_user_id),
 ) -> dict:
-    return my_billing(db, user_id)
+    return wallet_payload(db, user_id)
 
 
-@router.post("/subscribe", response_model=MyBillingOut, summary="开通套餐（演示：确认即开通）")
-def subscribe(
-    payload: SubscribeIn,
+@router.post("/recharge", response_model=WalletOut, summary="充值（演示：不产生真实支付）")
+def recharge_wallet(
+    payload: RechargeIn,
     db: Session = Depends(get_db),
     user_id: int = Depends(require_user_id),
 ) -> dict:
-    plan = db.execute(
-        select(Plan).where(Plan.code == payload.plan_code.strip())
-    ).scalars().first()
-    if plan is None or not plan.active:
-        raise HTTPException(status_code=400, detail="套餐不存在")
-    now = datetime.now()
-    # 一个用户同时最多一条 active 订阅：旧的先取消，再按周期天数 * 月数算到期
-    for sub in _active_subs(db, user_id):
-        sub.status = "canceled"
-    db.add(
-        Subscription(
-            user_id=user_id,
-            plan_id=plan.id,
-            status="active",
-            started_at=now,
-            expires_at=now + timedelta(days=plan.period_days * payload.months),
-        )
-    )
-    db.commit()
-    return my_billing(db, user_id)
+    try:
+        return recharge(db, user_id, payload.amount)
+    except BillingError as exc:
+        _raise(exc)
 
 
-@router.post("/cancel", response_model=MyBillingOut, summary="取消订阅（演示）")
-def cancel(
+@router.post("/plan", response_model=WalletOut, summary="切换套餐版本")
+def switch_plan(
+    payload: ChangePlanIn,
     db: Session = Depends(get_db),
     user_id: int = Depends(require_user_id),
 ) -> dict:
-    subs = _active_subs(db, user_id)
-    if not subs:
-        raise HTTPException(status_code=400, detail="当前没有生效订阅")
-    for sub in subs:
-        sub.status = "canceled"
-    db.commit()
-    return my_billing(db, user_id)
+    try:
+        return change_plan(db, user_id, payload.plan_code)
+    except BillingError as exc:
+        _raise(exc)
+
+
+@router.get("/ledger", response_model=LedgerPageOut, summary="余额流水（分页）")
+def read_ledger(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    item_code: str | None = Query(None, max_length=32),
+    month: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"),
+    db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
+) -> dict:
+    try:
+        return ledger_page(db, user_id, page, page_size, item_code, month)
+    except BillingError as exc:
+        _raise(exc)
+
+
+@router.get("/statement", response_model=StatementOut, summary="月度账单（消费 / 充值 / 退回）")
+def read_statement(
+    month: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"),
+    db: Session = Depends(get_db),
+    user_id: int = Depends(require_user_id),
+) -> dict:
+    try:
+        return statement(db, user_id, month)
+    except BillingError as exc:
+        _raise(exc)

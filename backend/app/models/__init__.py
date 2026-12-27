@@ -1,5 +1,5 @@
 from app.models.ai import UserAiSetting
-from app.models.billing import Plan, Subscription, UsageCounter
+from app.models.billing import Plan, Subscription, UsageCounter, Wallet, WalletLedger
 from app.models.classroom import Assignment, AssignmentSubmission, ClassGroup, ClassMember
 from app.models.content import ContentAudit, QuestionVersion
 from app.models.importer import ImportBatch, ImportItem
@@ -42,4 +42,6 @@ __all__ = [
     "Plan",
     "Subscription",
     "UsageCounter",
+    "Wallet",
+    "WalletLedger",
 ]

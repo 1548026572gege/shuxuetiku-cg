@@ -23,7 +23,7 @@ from app.schemas.paper import (
 )
 from app.services.answer_sheet import build_answer_sheet
 from app.services.blueprint import build_blueprint
-from app.services.billing import consume, quota_message
+from app.services.billing import BillingError, charge, refund
 from app.services.paper import assemble_draft, create_paper, load_paper, recalc_paper
 from app.services.paper_export import VERSION_LABELS, build_paper_html
 from app.services.paper_latex import build_latex, compile_latex, tectonic_path
@@ -187,19 +187,23 @@ def export_paper_latex_pdf(
     user_id: int = Depends(require_user_id),
 ) -> Response:
     paper = _ensure_paper(db, paper_id)
-    # 编译前按导出额度计次（试卷不存在时已先返回 404）
-    allowed, used, limit, _ = consume(db, user_id, "export")
-    if not allowed:
-        raise HTTPException(status_code=429, detail=quota_message("export", used, limit))
     if tectonic_path() is None:
         raise HTTPException(
             status_code=503,
             detail="未找到 Tectonic，请先安装并配置 APP_TECTONIC_PATH（见部署文档 8.8）",
         )
+    # 编译前按份扣费（试卷不存在、Tectonic 缺失时已先返回）
+    try:
+        ledger = charge(
+            db, user_id, "export_pdf", 1, related_type="paper", related_id=paper.id
+        )
+    except BillingError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     tex, assets = build_latex(db, paper, version)
     try:
         content = compile_latex(tex, assets)
     except RuntimeError as exc:
+        refund(db, ledger, "LaTeX 编译失败自动退回")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     filename = f"{paper.title}-{VERSION_LABELS.get(version, '题目版')}-LaTeX.pdf"
     headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"}

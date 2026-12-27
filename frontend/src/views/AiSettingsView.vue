@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
-import type { AiProvider, AiSetting, MyBilling } from '../api/types'
+import type { AiProvider, AiSetting, WalletInfo } from '../api/types'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -25,11 +25,12 @@ const form = ref({
 // 已保存的配置（用于展示当前生效的模型与掩码 Key）
 const saved = ref<AiSetting | null>(null)
 
-// 当前套餐与 AI 额度：读取失败时静默，不影响设置页主功能
-const billing = ref<MyBilling | null>(null)
+// 当前版本与余额：读取失败时静默，不影响设置页主功能
+const billing = ref<WalletInfo | null>(null)
 
-const aiQuota = computed(
-  () => billing.value?.quotas.find((item) => item.feature === 'ai') ?? null,
+// AI 分步解析单价（元/次），未开通时不展示
+const analysisPrice = computed(
+  () => billing.value?.items.find((item) => item.code === 'ai_analysis')?.price ?? null,
 )
 
 const isCustom = computed(() => form.value.provider === 'custom')
@@ -139,16 +140,13 @@ onMounted(load)
 
     <template v-else>
       <div v-if="auth.isLoggedIn && billing" class="card card-pad quota-banner">
-        <span class="chip chip-primary">当前套餐：{{ billing.plan.name }}</span>
-        <span v-if="aiQuota" class="muted small">
-          AI 额度：{{
-            aiQuota.limit < 0
-              ? `已用 ${aiQuota.used} 次 · 不限`
-              : `${aiQuota.used}/${aiQuota.limit}（剩余 ${aiQuota.remaining} 次）`
-          }}
+        <span class="chip chip-primary">当前版本：{{ billing.plan.name }}</span>
+        <span class="muted small">余额 {{ billing.balance.toFixed(2) }} 元</span>
+        <span v-if="analysisPrice !== null" class="muted small">
+          AI 分步解析 {{ analysisPrice.toFixed(2) }} 元/次，按次从余额扣费
         </span>
         <span class="spacer"></span>
-        <RouterLink class="quota-link" to="/pricing">查看套餐</RouterLink>
+        <RouterLink class="quota-link" to="/pricing">查看套餐与充值</RouterLink>
       </div>
 
       <section v-if="!auth.isLoggedIn" class="card card-pad login-tip">

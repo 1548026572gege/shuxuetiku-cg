@@ -1,11 +1,15 @@
-"""套餐与额度（演示）：套餐定义、用户订阅与按月用量计数。
+"""套餐与计费：预充值余额账户（wallet）与扣费流水（wallet_ledger）。
 
-不接真实支付：开通即生效、取消只改状态；额度按自然月统计，-1 表示不限。
+四个版本（学生版 / 教师版 / 学校版 / 测试版）统一「预充值 + 按量扣费」，
+不设月费；每次消耗写一条流水，可按计费项、关联对象与日期出账单。
+
+旧的 plan / subscription / usage_counter 为早期月订阅演示，保留表结构不再使用。
 """
 
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     JSON,
@@ -14,6 +18,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     UniqueConstraint,
     func,
@@ -82,3 +87,73 @@ class UsageCounter(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now()
     )
+
+
+class Wallet(Base):
+    """余额账户：个人（学生 / 教师 / 测试版）或学校余额池（学校版）。"""
+
+    __tablename__ = "wallet"
+    __table_args__ = (
+        UniqueConstraint("user_id", name="uq_wallet_user"),
+        UniqueConstraint("school_id", name="uq_wallet_school"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # user / school
+    owner_type: Mapped[str] = mapped_column(String(8), default="user")
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=True
+    )
+    school_id: Mapped[int | None] = mapped_column(
+        ForeignKey("school.id", ondelete="CASCADE"), nullable=True
+    )
+    # student / teacher / school / test
+    plan_code: Mapped[str] = mapped_column(String(16), default="student")
+    # 余额（元，4 位小数）
+    balance: Mapped[Decimal] = mapped_column(Numeric(14, 4), default=0)
+    # 进行中请求的预冻结金额
+    frozen: Mapped[Decimal] = mapped_column(Numeric(14, 4), default=0)
+    # active / frozen / closed
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    # 测试版单日调用上限，其他版本为空
+    daily_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    daily_used: Mapped[int] = mapped_column(Integer, default=0)
+    daily_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # 余额提醒阈值
+    low_balance_threshold: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=5)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class WalletLedger(Base):
+    """扣费 / 充值流水：amount = quantity × unit_price，消费为负。"""
+
+    __tablename__ = "wallet_ledger"
+    __table_args__ = (
+        UniqueConstraint("wallet_id", "request_id", name="uq_wallet_ledger_request"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    wallet_id: Mapped[int] = mapped_column(
+        ForeignKey("wallet.id", ondelete="CASCADE"), index=True
+    )
+    # recharge / consume / refund / adjust
+    entry_type: Mapped[str] = mapped_column(String(16))
+    # 计费项代码：ai_analysis / export_pdf …
+    item_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 3), default=1)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 4), default=0)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    balance_after: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    # 关联对象：question / paper / assignment / import_batch …
+    related_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    related_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 幂等键：同一请求只记一条
+    request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    operator_id: Mapped[int | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

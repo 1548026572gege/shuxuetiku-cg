@@ -40,7 +40,6 @@ import type {
   LessonSaveResult,
   LessonUpdateInput,
   LiteracyList,
-  MyBilling,
   MyGradeItem,
   PageResult,
   PaperDetail,
@@ -48,7 +47,6 @@ import type {
   PaperGroup,
   PaperSummary,
   PendingGradeItem,
-  PlanItem,
   QualityIssueItem,
   QualityOverview,
   QuestionBrief,
@@ -67,6 +65,10 @@ import type {
   TopListsOut,
   TracingState,
   TrendsOut,
+  WalletInfo,
+  WalletLedgerPage,
+  WalletPlans,
+  WalletStatement,
   WeakPointList,
   WrongQuestionItem,
 } from './types'
@@ -431,15 +433,22 @@ export const api = {
   getAnalyticsTop: (limit = 10) =>
     http.get<TopListsOut>('/analytics/top', { params: { limit } }).then((r) => r.data),
 
-  // 套餐与额度（演示）：套餐列表公开，开通/取消只改订阅状态、不产生真实扣费
-  getPlans: () => http.get<PlanItem[]>('/billing/plans').then((r) => r.data),
+  // 套餐与按量计费：四版套餐公开，充值/切换版本/流水/账单需登录
+  getPlans: () => http.get<WalletPlans>('/billing/plans').then((r) => r.data),
 
-  getMyBilling: () => http.get<MyBilling>('/billing/me').then((r) => r.data),
+  getMyBilling: () => http.get<WalletInfo>('/billing/me').then((r) => r.data),
 
-  subscribePlan: (planCode: string, months = 1) =>
-    http.post<MyBilling>('/billing/subscribe', { plan_code: planCode, months }).then((r) => r.data),
+  rechargeWallet: (amount: number) =>
+    http.post<WalletInfo>('/billing/recharge', { amount }).then((r) => r.data),
 
-  cancelSubscription: () => http.post<MyBilling>('/billing/cancel').then((r) => r.data),
+  changeWalletPlan: (planCode: string) =>
+    http.post<WalletInfo>('/billing/plan', { plan_code: planCode }).then((r) => r.data),
+
+  getWalletLedger: (params: { page?: number; page_size?: number; item_code?: string; month?: string } = {}) =>
+    http.get<WalletLedgerPage>('/billing/ledger', { params }).then((r) => r.data),
+
+  getWalletStatement: (month?: string) =>
+    http.get<WalletStatement>('/billing/statement', { params: { month } }).then((r) => r.data),
 
   // 知识追踪：考点掌握概率（可选按模块过滤）、单考点曲线与按历史作答重建
   getTracingState: (moduleId?: number) =>

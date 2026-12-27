@@ -1,57 +1,122 @@
+"""套餐与按量计费接口模型：四版套餐、钱包、流水与月度账单。"""
+
 from __future__ import annotations
 
-from datetime import datetime
-
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 
-class PlanOut(BaseModel):
-    """套餐档位：价格（分）、权益文案与额度。"""
+class PlanItemPrice(BaseModel):
+    """某一版本下的计费项单价（元）。"""
 
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
     code: str
     name: str
-    price_cents: int
-    period_days: int
+    unit: str
+    group: str
+    price: float
+
+
+class WalletPlanOut(BaseModel):
+    """套餐版本：赠送额度、最低充值、余额提醒阈值与可用计费项。"""
+
+    code: str
+    name: str
+    tagline: str
+    gift: float
+    min_recharge: float
+    threshold: float
+    # 测试版有单日上限，其他版本为 null
+    daily_limit: int | None = None
     features: list[str] = []
-    # {"ai": 5, "export": 3}，-1 表示不限
-    quotas: dict[str, int] = {}
-    sort_order: int = 0
-    active: bool = True
+    sort: int = 0
+    items: list[PlanItemPrice] = []
 
 
-class SubscriptionOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class PriceMatrixItem(BaseModel):
+    """计费项 × 版本单价矩阵，prices 中为 null 表示该版本未开通。"""
 
+    code: str
+    name: str
+    unit: str
+    group: str
+    prices: dict[str, float | None] = {}
+
+
+class PlansOut(BaseModel):
+    plans: list[WalletPlanOut]
+    items: list[PriceMatrixItem]
+
+
+class WalletPlanBrief(BaseModel):
+    code: str
+    name: str
+    tagline: str
+
+
+class WalletLedgerOut(BaseModel):
     id: int
-    plan_id: int
-    status: str
-    started_at: datetime | None = None
-    expires_at: datetime | None = None
-    created_at: datetime | None = None
+    entry_type: str
+    entry_label: str
+    item_code: str | None = None
+    item_name: str | None = None
+    unit: str | None = None
+    quantity: float
+    unit_price: float
+    # 消费为负，充值 / 退回为正
+    amount: float
+    balance_after: float
+    related_type: str | None = None
+    related_id: int | None = None
+    note: str | None = None
+    created_at: str | None = None
 
 
-class QuotaOut(BaseModel):
-    feature: str
-    label: str
-    used: int
-    # -1 表示不限
-    limit: int
-    # 不限时为 -1
-    remaining: int
+class WalletOut(BaseModel):
+    plan: WalletPlanBrief
+    balance: float
+    frozen: float
+    available: float
+    low_balance: bool
+    threshold: float
+    min_recharge: float
+    # 测试版不可充值
+    rechargeable: bool
+    daily_limit: int | None = None
+    daily_used: int = 0
+    items: list[PlanItemPrice] = []
+    recent: list[WalletLedgerOut] = []
 
 
-class MyBillingOut(BaseModel):
-    plan: PlanOut
-    # 免费版无订阅记录时为 null
-    subscription: SubscriptionOut | None = None
-    quotas: list[QuotaOut]
-    expires_at: datetime | None = None
+class LedgerPageOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    items: list[WalletLedgerOut]
 
 
-class SubscribeIn(BaseModel):
-    plan_code: str = Field(min_length=1, max_length=32, description="free / teacher / school")
-    # 开通月数 1—12，到期时间按套餐周期天数 * 月数计算
-    months: int = Field(default=1, ge=1, le=12)
+class RechargeIn(BaseModel):
+    amount: float = Field(gt=0, le=100000, description="充值金额（元），演示环境不产生真实支付")
+
+
+class ChangePlanIn(BaseModel):
+    plan_code: str = Field(
+        min_length=1, max_length=16, description="student / teacher / school / test"
+    )
+
+
+class StatementItemOut(BaseModel):
+    item_code: str | None = None
+    item_name: str | None = None
+    unit: str | None = None
+    times: int
+    quantity: float
+    # 消费金额（负）
+    amount: float
+
+
+class StatementOut(BaseModel):
+    month: str
+    consumed: float
+    recharged: float
+    refunded: float
+    net: float
+    items: list[StatementItemOut] = []
