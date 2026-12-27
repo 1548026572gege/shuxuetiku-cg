@@ -49,6 +49,24 @@ public interface WalletLedgerRepository extends JpaRepository<WalletLedger, Long
     /** 按关联对象反查流水（题目 / 试卷 / 作业 / 导入批次） */
     List<WalletLedger> findByRelatedTypeAndRelatedId(String relatedType, Long relatedId);
 
+    /** 明细检索：时间段 + 可选计费项，按时间倒序 */
+    @Query("""
+            select l
+              from WalletLedger l
+             where l.walletId = :walletId
+               and l.createdAt >= :start
+               and l.createdAt < :end
+               and (:itemCode is null or l.itemCode = :itemCode)
+             order by l.createdAt desc
+            """)
+    Page<WalletLedger> search(
+            @Param("walletId") Long walletId,
+            @Param("itemCode") String itemCode,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            Pageable pageable
+    );
+
     /** 单账户某类流水在时间段内的金额合计（消费为负，充值/退回为正） */
     @Query("""
             select coalesce(sum(l.amount), 0)
