@@ -46,7 +46,7 @@ def _apply_filters(
 ) -> Select[Any]:
     conditions = [Question.status == 2]
     if keyword:
-        # 优先走 FTS5 全文索引（中文二元组）；索引缺失或零命中时回退 LIKE
+        # 优先走全文索引（默认 SQLite FTS5，可切 OpenSearch）；索引缺失或零命中时回退 LIKE
         fts_ids = search_question_ids(db, keyword)
         if fts_ids:
             conditions.append(Question.id.in_(fts_ids))

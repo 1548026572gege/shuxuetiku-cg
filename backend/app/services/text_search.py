@@ -10,11 +10,16 @@ SQLite 自带 unicode61 不会切中文，因此索引与查询都先转成「�
 
 from __future__ import annotations
 
+import logging
 import re
 
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 ASCII_WORD = re.compile(r"[A-Za-z0-9]+")
 CJK_RUN = re.compile(r"[\u4e00-\u9fff]+")
@@ -91,8 +96,8 @@ def match_query(keyword: str) -> str | None:
     return " ".join(f'"{token}"' for token in tokens)
 
 
-def search_question_ids(db: Session, keyword: str) -> list[int] | None:
-    """用 FTS5 检索题目 id；索引不存在/不可用时返回 None，由调用方回退 LIKE。"""
+def _fts5_ids(db: Session, keyword: str) -> list[int] | None:
+    """SQLite FTS5 检索题目 id；索引不存在/不可用或无法分词时返回 None。"""
     query = match_query(keyword)
     if query is None:
         return None
@@ -104,3 +109,27 @@ def search_question_ids(db: Session, keyword: str) -> list[int] | None:
     except SQLAlchemyError:
         return None
     return [row[0] for row in rows]
+
+
+def search_question_ids(db: Session, keyword: str) -> list[int] | None:
+    """检索题目 id；索引不存在/不可用时返回 None，由调用方回退 LIKE。
+
+    后端由 `settings.search_backend` 决定：
+    - `fts5`（默认）：SQLite FTS5 虚表 `question_fts`；
+    - `opensearch`：OpenSearch/Elasticsearch，异常或未配置时返回 None（上层回退 LIKE）；
+    - `auto`：OpenSearch 可用时优先，否则直接用 FTS5，服务中途不可用也回退 FTS5。
+    """
+    backend = (settings.search_backend or "fts5").strip().lower()
+    if backend in {"opensearch", "auto"}:
+        # 延迟导入：search_opensearch 反过来依赖本模块的 index_text，避免循环导入
+        from app.services import search_opensearch
+
+        if backend == "opensearch" or search_opensearch.available():
+            ids = search_opensearch.search_ids(keyword)
+            if ids is not None:
+                return ids
+            logger.warning("OpenSearch 检索不可用，回退：backend=%s keyword=%r", backend, keyword)
+            if backend == "opensearch":
+                return None
+    return _fts5_ids(db, keyword)
+

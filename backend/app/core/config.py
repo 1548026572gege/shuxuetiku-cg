@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     KATEX_DIR: str = ""
     # Tectonic 可执行文件路径，留空则按 PATH 与常见安装目录查找
     TECTONIC_PATH: str = ""
+    # 全文检索后端：fts5（默认，SQLite FTS5）/ opensearch / auto（OpenSearch 可用时优先，否则 FTS5）
+    search_backend: str = "fts5"
+    # OpenSearch / Elasticsearch 地址，留空则只使用 FTS5；auto 模式下不可用时自动回退
+    opensearch_url: str = ""
+    opensearch_index: str = "shuxuetiku_questions"
+    opensearch_timeout: float = 5.0
 
     model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", env_prefix="APP_", extra="ignore")
 

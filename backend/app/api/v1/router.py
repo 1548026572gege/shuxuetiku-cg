@@ -19,6 +19,7 @@ from app.api.v1.endpoints import (
     quality,
     questions,
     recommend,
+    search,
     stats,
     topics,
     tracing,
@@ -30,6 +31,7 @@ api_router.include_router(auth.router, prefix="/auth", tags=["登录鉴权"])
 api_router.include_router(meta.router, prefix="/meta", tags=["元数据"])
 api_router.include_router(home.router, prefix="/home", tags=["首页"])
 api_router.include_router(questions.router, prefix="/questions", tags=["题库检索"])
+api_router.include_router(search.router, prefix="/search", tags=["检索后端"])
 api_router.include_router(knowledge.router, prefix="/knowledge-points", tags=["知识体系"])
 api_router.include_router(topics.router, prefix="/topics", tags=["题型专题"])
 api_router.include_router(lessons.router, prefix="/lessons", tags=["专题课程"])
