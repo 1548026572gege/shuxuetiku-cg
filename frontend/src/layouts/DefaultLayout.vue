@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
@@ -13,47 +13,61 @@ onUnmounted(() => window.removeEventListener('auth:expired', onExpired))
 
 function logout() {
   auth.logout()
+  openMenu.value = null
   if (route.meta.requiresAuth) router.push('/')
 }
 
-// 两排导航：上排是学习主链路，下排是学习管理与教学工具，避免入口被横向滚动藏起来
+// 一级入口直接展示，其余按主题收进下拉，避免入口多到需要横向滚动
+const primaryItems = [
+  { path: '/', label: '首页' },
+  { path: '/questions', label: '题库检索' },
+  { path: '/recommend', label: '智能推荐' },
+]
+
 const navGroups = [
   {
     label: '学习',
     items: [
-      { path: '/', label: '首页' },
-      { path: '/questions', label: '题库检索' },
-      { path: '/recommend', label: '智能推荐' },
-      { path: '/tracing', label: '知识追踪' },
       { path: '/knowledge', label: '知识体系' },
-      { path: '/topics', label: '题型专题' },
       { path: '/lessons', label: '专题课程' },
+      { path: '/topics', label: '题型专题' },
       { path: '/papers', label: '真题卷库' },
       { path: '/models', label: '母题变式' },
+      { path: '/tracing', label: '知识追踪' },
     ],
   },
   {
-    label: '工具与教学',
+    label: '练习与规划',
     items: [
       { path: '/wrong', label: '错题本' },
       { path: '/favorites', label: '收藏' },
       { path: '/plan', label: '学习计划' },
       { path: '/plan/weak-points', label: '薄弱点清单' },
+      { path: '/assignments', label: '我的作业' },
+    ],
+  },
+  {
+    label: '教学',
+    items: [
+      { path: '/teacher', label: '教师工作台' },
+      { path: '/grading', label: '教师批改' },
       { path: '/classes', label: '班级作业' },
       { path: '/schools', label: '校本题库' },
-      { path: '/pricing', label: '套餐与额度' },
-      { path: '/assignments', label: '我的作业' },
-      { path: '/teacher', label: '教师工作台' },
+      { path: '/imports', label: '题目导入' },
       { path: '/quality', label: '质量看板' },
       { path: '/dashboard', label: '数据看板' },
-      { path: '/grading', label: '教师批改' },
-      { path: '/imports', label: '题目导入' },
-      { path: '/settings/ai', label: 'AI 设置' },
     ],
   },
 ]
 
-const navPaths = navGroups.flatMap((group) => group.items.map((item) => item.path))
+const accountItems = [
+  { path: '/pricing', label: '套餐与额度' },
+  { path: '/settings/ai', label: 'AI 设置' },
+]
+
+const navPaths = [...primaryItems, ...navGroups.flatMap((group) => group.items), ...accountItems].map(
+  (item) => item.path,
+)
 
 function isActive(path: string): boolean {
   if (path === '/') return route.path === '/'
@@ -63,6 +77,27 @@ function isActive(path: string): boolean {
     .sort((a, b) => b.length - a.length)
   return matched[0] === path
 }
+
+const openMenu = ref<string | null>(null)
+
+function toggle(label: string) {
+  openMenu.value = openMenu.value === label ? null : label
+}
+
+// 路由变化后收起所有下拉，避免切换页面还悬着菜单
+watch(
+  () => route.fullPath,
+  () => {
+    openMenu.value = null
+  },
+)
+
+function groupActive(label: string): boolean {
+  const group = navGroups.find((item) => item.label === label)
+  return group ? group.items.some((item) => isActive(item.path)) : false
+}
+
+const userLabel = computed(() => auth.user?.nickname || auth.user?.username || '')
 </script>
 
 <template>
@@ -77,26 +112,73 @@ function isActive(path: string): boolean {
           </span>
         </RouterLink>
 
-        <nav class="nav-rows">
-          <div v-for="group in navGroups" :key="group.label" class="nav-row">
-            <span class="nav-group-label">{{ group.label }}</span>
-            <RouterLink
-              v-for="item in group.items"
-              :key="item.path"
-              :to="item.path"
-              class="nav-link"
-              :class="{ active: isActive(item.path) }"
+        <nav class="main-nav" @mouseleave="openMenu = null">
+          <RouterLink
+            v-for="item in primaryItems"
+            :key="item.path"
+            :to="item.path"
+            class="nav-link"
+            :class="{ active: isActive(item.path) }"
+          >
+            {{ item.label }}
+          </RouterLink>
+
+          <div
+            v-for="group in navGroups"
+            :key="group.label"
+            class="nav-menu"
+            :class="{ open: openMenu === group.label }"
+          >
+            <button
+              type="button"
+              class="nav-link nav-trigger"
+              :class="{ active: groupActive(group.label) }"
+              :aria-expanded="openMenu === group.label"
+              @click="toggle(group.label)"
             >
-              {{ item.label }}
-            </RouterLink>
+              {{ group.label }}
+              <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="nav-dropdown">
+              <RouterLink
+                v-for="item in group.items"
+                :key="item.path"
+                :to="item.path"
+                class="nav-drop-item"
+                :class="{ active: isActive(item.path) }"
+              >
+                {{ item.label }}
+              </RouterLink>
+            </div>
           </div>
         </nav>
 
         <div class="header-meta">
           <template v-if="auth.isLoggedIn">
-            <span class="chip">{{ auth.user?.nickname || auth.user?.username }}</span>
-            <span class="chip chip-accent">目标 {{ auth.user?.target_score ?? 120 }} 分</span>
-            <button class="logout-btn" type="button" @click="logout">退出</button>
+            <div class="nav-menu account-menu" :class="{ open: openMenu === 'account' }">
+              <button
+                type="button"
+                class="account-trigger"
+                :aria-expanded="openMenu === 'account'"
+                @click="toggle('account')"
+              >
+                <span class="chip">{{ userLabel }}</span>
+                <span class="caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="nav-dropdown nav-dropdown-right">
+                <span class="dropdown-hint">目标 {{ auth.user?.target_score ?? 120 }} 分</span>
+                <RouterLink
+                  v-for="item in accountItems"
+                  :key="item.path"
+                  :to="item.path"
+                  class="nav-drop-item"
+                  :class="{ active: isActive(item.path) }"
+                >
+                  {{ item.label }}
+                </RouterLink>
+                <button class="nav-drop-item danger" type="button" @click="logout">退出登录</button>
+              </div>
+            </div>
           </template>
           <RouterLink v-else class="chip chip-primary login-link" to="/login">登录 / 注册</RouterLink>
         </div>
@@ -132,7 +214,7 @@ function isActive(path: string): boolean {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--c-line);
 }
@@ -140,45 +222,17 @@ function isActive(path: string): boolean {
 .header-inner {
   display: flex;
   align-items: center;
-  gap: 22px;
-  min-height: 68px;
+  gap: 20px;
+  min-height: 64px;
   padding: 8px 0;
 }
 
-.nav-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  flex: 1;
-  min-width: 0;
-}
-
-.nav-row {
+.main-nav {
   display: flex;
   align-items: center;
   gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.nav-row::-webkit-scrollbar {
-  display: none;
-}
-
-.nav-group-label {
-  flex-shrink: 0;
-  padding-right: 8px;
-  margin-right: 6px;
-  border-right: 1px dashed var(--c-line);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--c-muted);
-  white-space: nowrap;
-}
-
-.nav-row + .nav-row .nav-link {
-  padding: 5px 7px;
-  font-size: 12.5px;
+  flex: 1;
+  min-width: 0;
 }
 
 .brand {
@@ -230,15 +284,22 @@ function isActive(path: string): boolean {
 
 .nav-link {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 8px 11px;
   font-size: 14px;
   color: var(--c-ink-soft);
+  border: none;
+  background: transparent;
   border-radius: var(--radius-sm);
   white-space: nowrap;
+  cursor: pointer;
   transition: color 0.16s ease, background 0.16s ease;
 }
 
-.nav-link:hover {
+.nav-link:hover,
+.nav-menu.open .nav-trigger {
   color: var(--c-primary);
   background: var(--c-primary-soft);
 }
@@ -259,6 +320,84 @@ function isActive(path: string): boolean {
   background: var(--c-accent);
 }
 
+.caret {
+  font-size: 10px;
+  opacity: 0.65;
+  transition: transform 0.16s ease;
+}
+
+.nav-menu {
+  position: relative;
+}
+
+.nav-menu.open .caret {
+  transform: rotate(180deg);
+}
+
+.nav-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 168px;
+  padding: 6px;
+  display: none;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 16px 32px rgba(24, 46, 71, 0.12);
+}
+
+.nav-menu.open .nav-dropdown {
+  display: flex;
+}
+
+.nav-dropdown-right {
+  left: auto;
+  right: 0;
+}
+
+.nav-drop-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--c-ink-soft);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.nav-drop-item:hover {
+  color: var(--c-primary);
+  background: var(--c-primary-soft);
+}
+
+.nav-drop-item.active {
+  color: var(--c-primary);
+  font-weight: 600;
+  background: var(--c-primary-soft);
+}
+
+.nav-drop-item.danger {
+  color: #b4432f;
+}
+
+.nav-drop-item.danger:hover {
+  color: #b4432f;
+  background: #fdf0ec;
+}
+
+.dropdown-hint {
+  padding: 6px 10px 8px;
+  font-size: 11px;
+  color: var(--c-muted);
+  border-bottom: 1px dashed var(--c-line);
+  margin-bottom: 4px;
+}
+
 .header-meta {
   flex-shrink: 0;
   display: flex;
@@ -266,17 +405,22 @@ function isActive(path: string): boolean {
   gap: 8px;
 }
 
-.logout-btn {
+.account-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
   border: none;
   background: transparent;
-  color: var(--c-muted);
-  font-size: 13px;
   cursor: pointer;
-  padding: 4px 6px;
 }
 
-.logout-btn:hover {
-  color: var(--c-primary);
+.account-menu .nav-dropdown {
+  top: calc(100% + 8px);
+}
+
+.login-link {
+  white-space: nowrap;
 }
 
 .site-main {
@@ -312,25 +456,24 @@ function isActive(path: string): boolean {
   line-height: 1.6;
 }
 
-@media (max-width: 1080px) {
-  .header-meta {
-    display: none;
-  }
-}
-
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .header-inner {
     height: auto;
     flex-wrap: wrap;
     padding-top: 10px;
-    padding-bottom: 6px;
+    padding-bottom: 8px;
     gap: 8px;
   }
 
-  .nav-rows {
+  .main-nav {
     order: 3;
     width: 100%;
-    padding-bottom: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .main-nav::-webkit-scrollbar {
+    display: none;
   }
 }
 </style>
