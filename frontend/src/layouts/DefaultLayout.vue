@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { isNativeShell } from '../api/base'
 
 const route = useRoute()
 const router = useRouter()
@@ -65,6 +66,8 @@ const navGroups = [
 const accountItems = [
   { path: '/pricing', label: '套餐与额度' },
   { path: '/settings/ai', label: 'AI 设置' },
+  // 桌面端与安卓端可修改后端地址，网页版不需要
+  ...(isNativeShell ? [{ path: '/connect', label: '连接服务器' }] : []),
 ]
 
 const navPaths = [...primaryItems, ...navGroups.flatMap((group) => group.items), ...accountItems].map(

@@ -1,12 +1,17 @@
 {
-  "name": "frontend",
+  "name": "shuxuetiku-frontend",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
-    "preview": "vite preview"
+    "build:shell": "vite build --mode shell",
+    "preview": "vite preview",
+    "desktop:dev": "vite build --mode shell && electron .",
+    "desktop:build": "vite build --mode shell && electron-builder --win portable --x64",
+    "apk:sync": "vite build --mode shell && cap sync android"
   },
   "dependencies": {
     "axios": "^1.23.0",
@@ -18,12 +23,42 @@
     "vue-router": "^4.6.5"
   },
   "devDependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/tsconfig": "^0.9.1",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
     "typescript": "~6.0.3",
     "vite": "^8.4.5",
     "vue-tsc": "^3.4.3"
+  },
+  "build": {
+    "appId": "com.shuxuetiku.desktop",
+    "productName": "高考数学题库",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "shuxuetiku-desktop-${version}-portable.exe"
+    }
   }
 }

@@ -9,6 +9,16 @@ node_modules/
 frontend/dist/
 frontend/.env.local
 
+# 桌面端 / 安卓端打包产物（体积大，按需本地构建）
+release/
+frontend/release/
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+frontend/android/app/src/main/assets/public/
+frontend/android/capacitor-cordova-android-plugins/
+
 # 预渲染题目配图（由 backend/scripts/render_figures.py 生成）
 backend/app/static/figures/*
 !backend/app/static/figures/.gitkeep

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { hasApiBase, isNativeShell } from '../api/base'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -238,12 +239,22 @@ const router = createRouter({
       component: () => import('../views/AiSettingsView.vue'),
       meta: { title: 'AI 设置' },
     },
+    {
+      path: '/connect',
+      name: 'connect',
+      component: () => import('../views/ConnectView.vue'),
+      meta: { title: '连接服务器' },
+    },
     { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { title: '登录' } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue') },
   ],
 })
 
 router.beforeEach(async (to) => {
+  // 桌面端与安卓端首次启动必须先设置服务器地址
+  if (isNativeShell && !hasApiBase() && to.name !== 'connect') {
+    return { name: 'connect' }
+  }
   const auth = useAuthStore()
   if (!auth.ready) {
     await auth.fetchMe()

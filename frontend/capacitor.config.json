@@ -1,0 +1,12 @@
+{
+  "appId": "com.shuxuetiku.app",
+  "appName": "数学题库",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
