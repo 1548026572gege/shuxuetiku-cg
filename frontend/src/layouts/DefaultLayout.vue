@@ -84,6 +84,26 @@ function toggle(label: string) {
   openMenu.value = openMenu.value === label ? null : label
 }
 
+// 点击空白处或按 Esc 收起下拉；不再用 mouseleave，避免划过按钮与菜单之间的空隙时被误关
+function onDocumentClick(event: MouseEvent) {
+  const target = event.target as HTMLElement | null
+  if (!target?.closest('.nav-menu')) openMenu.value = null
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') openMenu.value = null
+}
+
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  document.addEventListener('keydown', onKeydown)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', onDocumentClick)
+  document.removeEventListener('keydown', onKeydown)
+})
+
 // 路由变化后收起所有下拉，避免切换页面还悬着菜单
 watch(
   () => route.fullPath,
@@ -112,7 +132,7 @@ const userLabel = computed(() => auth.user?.nickname || auth.user?.username || '
           </span>
         </RouterLink>
 
-        <nav class="main-nav" @mouseleave="openMenu = null">
+        <nav class="main-nav">
           <RouterLink
             v-for="item in primaryItems"
             :key="item.path"
@@ -287,7 +307,8 @@ const userLabel = computed(() => auth.user?.nickname || auth.user?.username || '
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 8px 11px;
+  min-height: 34px;
+  padding: 8px 13px;
   font-size: 14px;
   color: var(--c-ink-soft);
   border: none;
@@ -336,7 +357,7 @@ const userLabel = computed(() => auth.user?.nickname || auth.user?.username || '
 
 .nav-dropdown {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 4px);
   left: 0;
   min-width: 168px;
   padding: 6px;
@@ -348,7 +369,19 @@ const userLabel = computed(() => auth.user?.nickname || auth.user?.username || '
   box-shadow: 0 16px 32px rgba(24, 46, 71, 0.12);
 }
 
-.nav-menu.open .nav-dropdown {
+/* 按钮与菜单之间的透明桥接区，保证鼠标移入菜单时不断开 */
+.nav-dropdown::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+
+.nav-menu.open .nav-dropdown,
+.nav-menu:hover .nav-dropdown,
+.nav-menu:focus-within .nav-dropdown {
   display: flex;
 }
 
