@@ -43,6 +43,10 @@ OPTION_ANOMALY_EXCEPTIONS: dict[str, str] = {
     "2010-安徽卷秋文-10": "源卷 A/B 选项重复（均为 3/18），待原件核对",
     "2023-全国乙卷理-05": "源卷 A/D 选项重复（均为 1/2），答案与选项失配，待原件核对",
 }
+# 同一套卷内题干重复、但源卷本身把同一题排了两次的例外：保留题号，待原件核对
+DUPLICATE_STEM_EXCEPTIONS: dict[str, str] = {
+    "2003-天津卷文-04": "源卷第 4 题与第 2 题内容完全相同，原件第 4 题缺失，待核对",
+}
 # 归一化题干/解析时去掉的空白字符（含全角空格与不换行空格）
 SPACE_CHARS = (" ", "\n", "\r", "\t", "\u3000", "\u00a0")
 # 难度与实测明显不符的判定：简单题正确率过低，难题正确率过高
@@ -315,28 +319,45 @@ def _option_anomaly(db: Session, page: int, page_size: int) -> dict:
 
 
 def _duplicate_stem(db: Session, page: int, page_size: int) -> dict:
-    """题干去空白后重复的题：同一题干出现 2 次及以上，返回每题与重复数量。"""
-    key = _nospace(Question.stem)
-    groups = (
-        select(key.label("stem_key"), func.count().label("duplicates"))
-        .where(Question.status == PUBLISHED)
-        .group_by(key)
-        .having(func.count() >= 2)
-        .subquery()
-    )
-    stmt = (
-        select(Question.id, Question.code, Question.stem, groups.c.duplicates)
-        .join(groups, _nospace(Question.stem) == groups.c.stem_key)
+    """同一套卷内题干重复的题。
+
+    跨卷别的同题（文理共用题、同题多省使用、旧卷互相选录）属于正常命题复用，
+    不应当作数据缺陷，因此判重口径限定为「同一年 + 同一卷别」。
+    """
+    rows = db.execute(
+        select(Question.id, Question.code, Question.year, Question.paper, Question.stem)
         .where(Question.status == PUBLISHED)
         .order_by(Question.id)
-    )
-    return _paginate(
-        db,
-        stmt,
-        page,
-        page_size,
-        lambda row: f"同一题干重复 {row['duplicates']} 次",
-    )
+    ).all()
+    buckets: dict[tuple, list] = {}
+    for row in rows:
+        key = (row.year, row.paper, _nospace(row.stem))
+        buckets.setdefault(key, []).append(row)
+
+    items: list[dict] = []
+    for group in buckets.values():
+        if len(group) < 2:
+            continue
+        kept = [row for row in group if row.code not in DUPLICATE_STEM_EXCEPTIONS]
+        if len(kept) < 2:
+            continue
+        for row in kept:
+            items.append(
+                {
+                    "question_id": row.id,
+                    "code": row.code,
+                    "stem_excerpt": _clip(row.stem),
+                    "reason": f"同一试卷内题干重复 {len(group)} 次",
+                }
+            )
+    items.sort(key=lambda item: item["question_id"])
+    start = (page - 1) * page_size
+    return {
+        "items": items[start : start + page_size],
+        "total": len(items),
+        "page": page,
+        "page_size": page_size,
+    }
 
 
 def issue_list(db: Session, kind: str, page: int = 1, page_size: int = 20) -> dict:
