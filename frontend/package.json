@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "author": "吴学健",
+  "description": "高考数学题库与母题变式学习平台",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
@@ -39,6 +41,7 @@
   "build": {
     "appId": "com.shuxuetiku.desktop",
     "productName": "高考数学题库",
+    "copyright": "Copyright © 2026 吴学健",
     "directories": {
       "output": "release"
     },
@@ -47,7 +50,6 @@
       "electron/**/*"
     ],
     "win": {
-      "signAndEditExecutable": false,
       "target": [
         {
           "target": "portable",

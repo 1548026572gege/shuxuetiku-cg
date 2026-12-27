@@ -139,4 +139,4 @@ cd android && ./gradlew assembleDebug   # 产物 app/build/outputs/apk/debug/app
 
 ## 许可
 
-代码以 [MIT](./LICENSE) 发布。题目内容版权归原作者所有，使用范围遵循 [ATTRIBUTION.md](./ATTRIBUTION.md) 中列明的 CC BY 4.0 / CC BY-SA 4.0 等协议。
+代码以 [MIT](./LICENSE) 发布，版权人：吴学健。题目内容版权归原作者所有，使用范围遵循 [ATTRIBUTION.md](./ATTRIBUTION.md) 中列明的 CC BY 4.0 / CC BY-SA 4.0 等协议。
