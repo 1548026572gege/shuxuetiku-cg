@@ -64,7 +64,6 @@ const navGroups = [
 ]
 
 const accountItems = [
-  { path: '/pricing', label: '套餐与额度' },
   { path: '/settings/ai', label: 'AI 设置' },
   // 桌面端与安卓端可修改后端地址，网页版不需要
   ...(isNativeShell ? [{ path: '/connect', label: '连接服务器' }] : []),

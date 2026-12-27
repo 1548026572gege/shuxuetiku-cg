@@ -23,7 +23,6 @@ from app.schemas.paper import (
 )
 from app.services.answer_sheet import build_answer_sheet
 from app.services.blueprint import build_blueprint
-from app.services.billing import BillingError, charge, refund
 from app.services.paper import assemble_draft, create_paper, load_paper, recalc_paper
 from app.services.paper_export import VERSION_LABELS, build_paper_html
 from app.services.paper_latex import build_latex, compile_latex, tectonic_path
@@ -179,12 +178,15 @@ def export_paper_tex(
     return Response(content=tex.encode("utf-8"), media_type="application/x-tex", headers=headers)
 
 
-@router.get("/custom/{paper_id}/export-latex.pdf", summary="Tectonic 编译 LaTeX 版 PDF")
+@router.get(
+    "/custom/{paper_id}/export-latex.pdf",
+    summary="Tectonic 编译 LaTeX 版 PDF",
+    dependencies=[Depends(require_user_id)],
+)
 def export_paper_latex_pdf(
     paper_id: int,
     version: str = Query("question", pattern="^(question|answer|analysis)$"),
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
 ) -> Response:
     paper = _ensure_paper(db, paper_id)
     if tectonic_path() is None:
@@ -192,18 +194,10 @@ def export_paper_latex_pdf(
             status_code=503,
             detail="未找到 Tectonic，请先安装并配置 APP_TECTONIC_PATH（见部署文档 8.8）",
         )
-    # 编译前按份扣费（试卷不存在、Tectonic 缺失时已先返回）
-    try:
-        ledger = charge(
-            db, user_id, "export_pdf", 1, related_type="paper", related_id=paper.id
-        )
-    except BillingError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
     tex, assets = build_latex(db, paper, version)
     try:
         content = compile_latex(tex, assets)
     except RuntimeError as exc:
-        refund(db, ledger, "LaTeX 编译失败自动退回")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     filename = f"{paper.title}-{VERSION_LABELS.get(version, '题目版')}-LaTeX.pdf"
     headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"}

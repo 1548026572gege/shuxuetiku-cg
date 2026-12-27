@@ -21,9 +21,9 @@ async function test() {
   testing.value = true
   message.value = ''
   try {
-    const { data } = await axios.get(`${preview.value}/billing/plans`, { timeout: 8000 })
-    const count = Array.isArray(data?.plans) ? data.plans.length : 0
-    message.value = `连接成功：返回 ${count} 个套餐版本`
+    const { data } = await axios.get(`${preview.value}/home`, { timeout: 8000 })
+    const total = Number(data?.question_total ?? 0)
+    message.value = `连接成功：题库共 ${total} 道题`
     messageOk.value = true
   } catch (err) {
     message.value = `连接失败：${(err as Error).message}`

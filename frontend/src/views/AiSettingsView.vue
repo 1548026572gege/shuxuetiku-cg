@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
-import type { AiProvider, AiSetting, WalletInfo } from '../api/types'
+import type { AiProvider, AiSetting } from '../api/types'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -24,14 +24,6 @@ const form = ref({
 
 // 已保存的配置（用于展示当前生效的模型与掩码 Key）
 const saved = ref<AiSetting | null>(null)
-
-// 当前版本与余额：读取失败时静默，不影响设置页主功能
-const billing = ref<WalletInfo | null>(null)
-
-// AI 分步解析单价（元/次），未开通时不展示
-const analysisPrice = computed(
-  () => billing.value?.items.find((item) => item.code === 'ai_analysis')?.price ?? null,
-)
 
 const isCustom = computed(() => form.value.provider === 'custom')
 const currentProvider = computed(
@@ -65,11 +57,6 @@ async function load() {
       if (!setting.model && !setting.base_url) {
         const preset = providers.value.find((item) => item.key === setting.provider)
         if (preset) pickProvider(preset)
-      }
-      try {
-        billing.value = await api.getMyBilling()
-      } catch {
-        billing.value = null
       }
     }
   } catch (err) {
@@ -131,7 +118,7 @@ onMounted(load)
     <div class="page-head">
       <div>
         <h1 class="page-title">AI 设置</h1>
-        <p class="page-subtitle">填入自己的模型 API Key，解锁解答题 AI 批改</p>
+        <p class="page-subtitle">平台免费使用，AI 功能需填入自己的模型 API Key</p>
       </div>
     </div>
 
@@ -139,14 +126,11 @@ onMounted(load)
     <p v-else-if="error" class="empty">加载失败：{{ error }}</p>
 
     <template v-else>
-      <div v-if="auth.isLoggedIn && billing" class="card card-pad quota-banner">
-        <span class="chip chip-primary">当前版本：{{ billing.plan.name }}</span>
-        <span class="muted small">余额 {{ billing.balance.toFixed(2) }} 元</span>
-        <span v-if="analysisPrice !== null" class="muted small">
-          AI 分步解析 {{ analysisPrice.toFixed(2) }} 元/次，按次从余额扣费
+      <div class="card card-pad free-banner">
+        <span class="chip chip-green">免费版</span>
+        <span class="muted small">
+          平台全部功能免费使用；AI 解析、批改与变式生成需自行配置模型 API Key，费用由所选模型商按你的用量结算，不经过本站。
         </span>
-        <span class="spacer"></span>
-        <RouterLink class="quota-link" to="/pricing">查看套餐与充值</RouterLink>
       </div>
 
       <section v-if="!auth.isLoggedIn" class="card card-pad login-tip">
@@ -260,22 +244,13 @@ onMounted(load)
 </template>
 
 <style scoped>
-.quota-banner {
+.free-banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-bottom: 18px;
   padding: 12px 18px;
-}
-
-.quota-link {
-  color: var(--c-primary);
-  font-size: 13px;
-}
-
-.quota-link:hover {
-  text-decoration: underline;
 }
 
 .provider-head {

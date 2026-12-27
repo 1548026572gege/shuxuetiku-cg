@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_user_id
 from app.db.base import get_db
 from app.models.ai import UserAiSetting
-from app.models.billing import WalletLedger
 from app.models.content import ContentAudit
 from app.models.question import Question
 from app.schemas.ai import (
@@ -37,26 +36,8 @@ from app.services.ai import (
     solve_question,
     test_setting,
 )
-from app.services.billing import BillingError, charge, refund
 
 router = APIRouter()
-
-
-def _charge_ai(
-    db: Session, user_id: int, item_code: str, question_id: int
-) -> WalletLedger:
-    """真正调用模型前按次扣费；余额不足 / 版本未开通时抛对应状态码。"""
-    try:
-        return charge(
-            db,
-            user_id,
-            item_code,
-            1,
-            related_type="question",
-            related_id=question_id,
-        )
-    except BillingError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
 
 
 def _get_setting(db: Session, user_id: int) -> UserAiSetting | None:
@@ -144,18 +125,14 @@ def grade(
     setting = _get_setting(db, user_id)
     if setting is None or not setting.api_key:
         raise HTTPException(status_code=400, detail="请先在 AI 设置页配置模型")
-    # 校验都通过、确定要真的调模型时才扣费
-    ledger = _charge_ai(db, user_id, "ai_grade", question.id)
     try:
         result = grade_answer(question, payload.answer, payload.max_score, setting)
     except RuntimeError as exc:
-        refund(db, ledger, "AI 批改失败自动退回")
         raise HTTPException(status_code=502, detail=friendly_error(str(exc))) from exc
 
-    # 模型没给出可解析的结果（分数、得分点、错因、建议全空）时不收费
+    # 模型没给出可解析的结果（分数、得分点、错因、建议全空）时按失败处理
     if result["score"] is None and not (result["points"] or result["mistakes"] or result["suggestion"]):
-        refund(db, ledger, "AI 批改未返回有效结果自动退回")
-        raise HTTPException(status_code=502, detail="模型未返回有效批改结果，已退回本次扣费，请重试")
+        raise HTTPException(status_code=502, detail="模型未返回有效批改结果，请重试")
 
     # 批改结果进入审核队列，等待教师复核
     db.add(
@@ -193,17 +170,14 @@ def solve(
 ) -> AiSolveOut:
     question = _require_question(db, question_id)
     setting = _require_setting(db, user_id)
-    ledger = _charge_ai(db, user_id, "ai_analysis", question.id)
     try:
         analysis = solve_question(question, setting)
     except RuntimeError as exc:
-        refund(db, ledger, "AI 解析失败自动退回")
         raise HTTPException(status_code=502, detail=friendly_error(str(exc))) from exc
 
-    # 空文本同样不该收费
+    # 空文本按失败处理
     if not (analysis or "").strip():
-        refund(db, ledger, "AI 解析未返回内容自动退回")
-        raise HTTPException(status_code=502, detail="模型未返回解析内容，已退回本次扣费，请重试")
+        raise HTTPException(status_code=502, detail="模型未返回解析内容，请重试")
 
     # 解析先进审核队列，教师通过后再写入题目
     audit = ContentAudit(
@@ -228,17 +202,14 @@ def variant(
 ) -> AiVariantOut:
     question = _require_question(db, question_id)
     setting = _require_setting(db, user_id)
-    ledger = _charge_ai(db, user_id, "ai_variant", question.id)
     try:
         items = generate_variant(question, payload.count, setting)
     except RuntimeError as exc:
-        refund(db, ledger, "AI 变式生成失败自动退回")
         raise HTTPException(status_code=502, detail=friendly_error(str(exc))) from exc
 
-    # 一道变式都没生成出来时退回
+    # 一道变式都没生成出来时按失败处理
     if not items:
-        refund(db, ledger, "AI 变式未返回内容自动退回")
-        raise HTTPException(status_code=502, detail="模型未返回变式题，已退回本次扣费，请重试")
+        raise HTTPException(status_code=502, detail="模型未返回变式题，请重试")
 
     # 每道变式单独入队，首行标注序号便于教师区分
     audit_ids: list[int] = []
