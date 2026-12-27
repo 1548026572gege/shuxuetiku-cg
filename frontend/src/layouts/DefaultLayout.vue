@@ -40,6 +40,7 @@ const navGroups = [
       { path: '/plan', label: '学习计划' },
       { path: '/plan/weak-points', label: '薄弱点清单' },
       { path: '/classes', label: '班级作业' },
+      { path: '/schools', label: '校本题库' },
       { path: '/assignments', label: '我的作业' },
       { path: '/teacher', label: '教师工作台' },
       { path: '/quality', label: '质量看板' },

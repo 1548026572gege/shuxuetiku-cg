@@ -60,6 +60,8 @@ export interface QuestionBrief {
   score: number | null
   duration: number | null
   status: number
+  // 所属学校：null 表示公共题库，非空表示校本题库的私有题目
+  school_id: number | null
   primary_kp: KnowledgePointBrief | null
   tags: TagItem[]
   type_label: string
@@ -803,6 +805,66 @@ export interface AssignmentDetail extends AssignmentItem {
 export interface ClassDetail extends ClassSummary {
   members: ClassMemberItem[]
   assignments: AssignmentItem[]
+}
+
+export interface SchoolSummary {
+  id: number
+  name: string
+  // 当前用户在该校的角色：owner（管理员）/ member（成员）
+  role: string
+  owner_name: string | null
+  member_count: number
+  // 本校题目数（校本题库私有题）
+  question_count: number
+  invite_code: string | null
+  created_at: string
+}
+
+export interface SchoolMemberItem {
+  user_id: number
+  name: string
+  role: string
+  joined_at: string
+}
+
+export interface SchoolTypeBucket {
+  question_type: number
+  label: string
+  count: number
+}
+
+export interface SchoolDifficultyBucket {
+  difficulty: number
+  label: string
+  count: number
+}
+
+// 最近导入的一条校本题：题号 + 题干摘要（后端截断）
+export interface SchoolImportRecordItem {
+  question_id: number
+  code: string
+  stem: string
+  created_at: string
+}
+
+export interface SchoolDetail extends SchoolSummary {
+  members: SchoolMemberItem[]
+  type_dist: SchoolTypeBucket[]
+  difficulty_dist: SchoolDifficultyBucket[]
+  recent_imports: SchoolImportRecordItem[]
+}
+
+export interface SchoolImportSkipped {
+  question_id: number
+  reason: string
+}
+
+export interface SchoolImportResult {
+  imported: number
+  skipped: number
+  // 新题 id
+  ids: number[]
+  skipped_reasons: SchoolImportSkipped[]
 }
 
 export interface ImportItem {

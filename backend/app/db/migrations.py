@@ -210,6 +210,17 @@ def run_migrations() -> None:
             # 三维几何图形（Three.js 数据规范，见 docs/部署文档 8.10）
             if "geometry3d" not in columns:
                 conn.execute(text("ALTER TABLE question ADD COLUMN geometry3d JSON"))
+            # 校本题库归属：为空表示公共题库，非空表示该校私有题目
+            if "school_id" not in columns:
+                conn.execute(
+                    text(
+                        "ALTER TABLE question ADD COLUMN school_id INTEGER "
+                        "REFERENCES school(id) ON DELETE SET NULL"
+                    )
+                )
+                conn.execute(
+                    text("CREATE INDEX IF NOT EXISTS ix_question_school_id ON question (school_id)")
+                )
 
         if "wrong_question" in tables:
             columns = {column["name"] for column in inspector.get_columns("wrong_question")}

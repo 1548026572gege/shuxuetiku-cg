@@ -173,6 +173,18 @@ const router = createRouter({
       meta: { title: '我的作业', requiresAuth: true },
     },
     {
+      path: '/schools',
+      name: 'schools',
+      component: () => import('../views/SchoolsView.vue'),
+      meta: { title: '校本题库', requiresAuth: true },
+    },
+    {
+      path: '/schools/:id(\\d+)',
+      name: 'school-detail',
+      component: () => import('../views/SchoolDetailView.vue'),
+      meta: { title: '学校详情', requiresAuth: true },
+    },
+    {
       path: '/plan',
       name: 'plan',
       component: () => import('../views/PlanView.vue'),

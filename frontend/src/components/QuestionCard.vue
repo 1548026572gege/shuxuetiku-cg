@@ -40,8 +40,10 @@ const originClass = computed(() => {
       <span class="chip" :class="originClass">{{ question.origin }}</span>
       <span class="chip">{{ question.type_label }}</span>
       <span class="chip">{{ question.difficulty_label }}</span>
+      <span v-if="question.school_id" class="chip chip-accent" title="校本题库的私有题目">校本</span>
       <span class="spacer" />
       <span class="muted small q-source">{{ question.source_label }}</span>
+      <slot name="actions" />
     </div>
 
     <div v-if="highlightHtml" class="q-stem" v-html="highlightHtml"></div>

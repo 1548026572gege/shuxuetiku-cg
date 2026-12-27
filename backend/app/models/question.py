@@ -53,6 +53,10 @@ class Question(Base):
     status: Mapped[int] = mapped_column(Integer, default=2)
 
     primary_kp_id: Mapped[int | None] = mapped_column(ForeignKey("knowledge_point.id", ondelete="SET NULL"))
+    # 所属学校：为空表示公共题库，非空表示该校的私有题目（校本题库）
+    school_id: Mapped[int | None] = mapped_column(
+        ForeignKey("school.id", ondelete="SET NULL"), index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 

@@ -2,12 +2,14 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type QuestionQueryParams } from '../api'
-import type { PageResult, QuestionBrief, QuestionFilters } from '../api/types'
+import type { PageResult, QuestionBrief, QuestionFilters, SchoolSummary } from '../api/types'
 import QuestionCard from '../components/QuestionCard.vue'
 import { DIFFICULTIES, ORIGINS, QUESTION_TYPES, STAGES } from '../constants'
+import { useAuthStore } from '../stores/auth'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 
 const pageSize = 8
 const result = ref<PageResult<QuestionBrief>>({ items: [], total: 0, page: 1, page_size: pageSize })
@@ -15,6 +17,10 @@ const filters = ref<QuestionFilters | null>(null)
 const loading = ref(false)
 const error = ref('')
 const page = ref(1)
+// 我加入/创建的学校：登录且至少有一所时才在题卡上显示「加入校本库」
+const schools = ref<SchoolSummary[]>([])
+const notice = ref('')
+const noticeError = ref(false)
 
 const form = reactive({
   keyword: '',
@@ -25,6 +31,8 @@ const form = reactive({
   question_type: '' as number | '',
   stage: '',
   kp_id: '' as number | '',
+  // 范围：all 全部可见 / public 仅公共 / school 仅校本
+  scope: 'all',
   sort: 'latest',
 })
 
@@ -89,6 +97,7 @@ function readQuery() {
   form.question_type = query.question_type ? Number(query.question_type) : ''
   form.stage = (query.stage as string) ?? ''
   form.kp_id = query.kp_id ? Number(query.kp_id) : ''
+  form.scope = (query.scope as string) ?? 'all'
   form.sort = (query.sort as string) ?? 'latest'
   page.value = query.page ? Number(query.page) : 1
 }
@@ -103,6 +112,7 @@ function buildParams(): QuestionQueryParams {
   if (form.question_type !== '') params.question_type = form.question_type
   if (form.stage) params.stage = form.stage
   if (form.kp_id !== '') params.kp_id = form.kp_id
+  if (form.scope !== 'all') params.scope = form.scope as 'public' | 'school'
   return params
 }
 
@@ -128,6 +138,7 @@ function applyFilters() {
   if (form.question_type !== '') query.question_type = String(form.question_type)
   if (form.stage) query.stage = form.stage
   if (form.kp_id !== '') query.kp_id = String(form.kp_id)
+  if (form.scope !== 'all') query.scope = form.scope
   if (form.sort !== 'latest') query.sort = form.sort
   query.page = '1'
   router.replace({ query })
@@ -157,6 +168,33 @@ function goPage(target: number) {
   router.replace({ query: { ...route.query, page: String(target) } })
 }
 
+function showNotice(text: string, isError = false) {
+  notice.value = text
+  noticeError.value = isError
+}
+
+// 批量入口：把单题复制到我所在的学校（校本题库），结果在筛选区上方提示
+async function addToSchool(question: QuestionBrief, event: Event) {
+  const select = event.target as HTMLSelectElement
+  const schoolId = Number(select.value)
+  select.value = ''
+  if (!schoolId) return
+  const school = schools.value.find((item) => item.id === schoolId)
+  try {
+    const result = await api.importToSchool(schoolId, [question.id])
+    if (result.imported) {
+      showNotice(`已加入「${school?.name ?? '本校'}」：${question.code}`)
+    } else {
+      showNotice(
+        `未加入「${school?.name ?? '本校'}」：${result.skipped_reasons[0]?.reason ?? '已存在'}`,
+        true,
+      )
+    }
+  } catch (err) {
+    showNotice((err as Error).message, true)
+  }
+}
+
 watch(
   () => route.query,
   async () => {
@@ -172,6 +210,14 @@ onMounted(async () => {
   } catch {
     filters.value = null
   }
+  // 登录后取我所在的学校，供题卡上的「加入校本库」使用
+  if (auth.isLoggedIn) {
+    try {
+      schools.value = await api.getSchools()
+    } catch {
+      schools.value = []
+    }
+  }
 })
 </script>
 
@@ -184,6 +230,8 @@ onMounted(async () => {
       </div>
       <span class="muted small">共 {{ result.total }} 道题</span>
     </div>
+
+    <p v-if="notice" class="notice" :class="{ 'notice-error': noticeError }">{{ notice }}</p>
 
     <div class="search-bar card">
       <form class="search-form" @submit.prevent="applyFilters">
@@ -272,6 +320,15 @@ onMounted(async () => {
         </div>
 
         <div class="field filter-group">
+          <label class="field-label" for="filter-scope">范围</label>
+          <select id="filter-scope" v-model="form.scope" class="select" @change="applyFilters">
+            <option value="all">全部可见</option>
+            <option value="public">仅公共题</option>
+            <option value="school">仅校本题</option>
+          </select>
+        </div>
+
+        <div class="field filter-group">
           <label class="field-label" for="filter-year">年份</label>
           <select id="filter-year" v-model="form.year" class="select" @change="applyFilters">
             <option value="">全部年份</option>
@@ -320,7 +377,21 @@ onMounted(async () => {
               :key="question.id"
               :question="question"
               :keyword="form.keyword"
-            />
+            >
+              <template v-if="schools.length" #actions>
+                <select
+                  class="select school-select"
+                  :value="''"
+                  title="把这道题复制到校本库"
+                  @change="addToSchool(question, $event)"
+                >
+                  <option value="" disabled>加入校本库</option>
+                  <option v-for="school in schools" :key="school.id" :value="school.id">
+                    {{ school.name }}
+                  </option>
+                </select>
+              </template>
+            </QuestionCard>
           </div>
 
           <nav class="pager" v-if="totalPages > 1">
@@ -347,6 +418,31 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.notice {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid #cfe3d6;
+  background: #f1f8f3;
+  color: #23663f;
+  font-size: 13.5px;
+}
+
+.notice-error {
+  border-color: #f2d3cf;
+  background: #fdf3f2;
+  color: #b23c26;
+}
+
+/* 题卡右上角的「加入校本库」下拉：宽度收窄，不撑开题头 */
+.school-select {
+  width: 118px;
+  flex-shrink: 0;
+  padding: 2px 6px;
+  font-size: 12px;
+  border-radius: var(--radius-sm);
+}
+
 .search-bar {
   padding: 14px 16px;
   margin-bottom: 18px;

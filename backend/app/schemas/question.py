@@ -33,6 +33,8 @@ class QuestionBrief(ORMModel):
     score: float | None = None
     duration: int | None = None
     status: int = 2
+    # 所属学校：为空表示公共题库，非空表示校本题库的私有题目
+    school_id: int | None = None
     primary_kp: KnowledgePointBrief | None = None
     tags: list[TagOut] = []
 

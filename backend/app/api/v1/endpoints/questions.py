@@ -5,6 +5,7 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import optional_user_id
+from app.api.v1.endpoints.schools import visible_school_ids
 from app.db.base import get_db
 from app.models.knowledge import KnowledgePoint
 from app.models.learning import Favorite, WrongQuestion
@@ -43,8 +44,20 @@ def _apply_filters(
     difficulty_max: int | None = None,
     kp_id: int | None = None,
     tag: str | None = None,
+    school_ids: list[int] | None = None,
+    scope: str = "all",
 ) -> Select[Any]:
     conditions = [Question.status == 2]
+    # 校本题库隔离：公共题（school_id 为空）+ 我加入/创建的学校下的题；未登录只看公共题
+    if school_ids:
+        conditions.append(or_(Question.school_id.is_(None), Question.school_id.in_(school_ids)))
+    else:
+        conditions.append(Question.school_id.is_(None))
+    # 范围筛选：全部可见 / 仅公共 / 仅校本
+    if scope == "public":
+        conditions.append(Question.school_id.is_(None))
+    elif scope == "school":
+        conditions.append(Question.school_id.is_not(None))
     if keyword:
         # 优先走全文索引（默认 SQLite FTS5，可切 OpenSearch）；索引缺失或零命中时回退 LIKE
         fts_ids = search_question_ids(db, keyword)
@@ -124,10 +137,14 @@ def list_questions(
     difficulty_max: int | None = None,
     kp_id: int | None = None,
     tag: str | None = None,
+    scope: str = Query(
+        "all", pattern="^(all|public|school)$", description="范围：全部可见/仅公共/仅校本"
+    ),
     sort: str = Query("latest", pattern="^(latest|year_asc|difficulty_asc|difficulty_desc)$"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     db: Session = Depends(get_db),
+    user_id: int | None = Depends(optional_user_id),
 ) -> Page[QuestionBrief]:
     stmt = _apply_filters(
         select(Question),
@@ -146,6 +163,8 @@ def list_questions(
         difficulty_max=difficulty_max,
         kp_id=kp_id,
         tag=tag,
+        school_ids=visible_school_ids(db, user_id),
+        scope=scope,
     )
     total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
     items = (
@@ -200,6 +219,9 @@ def get_question(
     )
     question = db.execute(stmt).scalars().first()
     if question is None:
+        raise HTTPException(status_code=404, detail="题目不存在")
+    # 校本题库隔离：不属于我加入/创建的学校的题目按不存在处理
+    if question.school_id is not None and question.school_id not in visible_school_ids(db, user_id):
         raise HTTPException(status_code=404, detail="题目不存在")
 
     relations: list[RelatedQuestion] = []

@@ -56,6 +56,9 @@ import type {
   RealPaperDetail,
   RebuildTracingResult,
   RecommendResult,
+  SchoolDetail,
+  SchoolImportResult,
+  SchoolSummary,
   StatsOverview,
   StudyPlan,
   TopicSummary,
@@ -81,6 +84,8 @@ export interface QuestionQueryParams {
   difficulty_max?: number
   kp_id?: number
   tag?: string
+  // 范围：all 全部可见 / public 仅公共 / school 仅校本
+  scope?: 'all' | 'public' | 'school'
   sort?: string
   page?: number
   page_size?: number
@@ -357,6 +362,33 @@ export const api = {
 
   submitAssignment: (id: number, payload: { note?: string | null; duration?: number | null }) =>
     http.post<AssignmentSubmissionItem>(`/assignments/${id}/submit`, payload).then((r) => r.data),
+
+  // 校本题库：建校、邀请码加入、从主库导入校本题与删除校本题
+  getSchools: () => http.get<SchoolSummary[]>('/schools').then((r) => r.data),
+
+  createSchool: (payload: { name: string }) =>
+    http.post<SchoolSummary>('/schools', payload).then((r) => r.data),
+
+  joinSchool: (inviteCode: string) =>
+    http.post<SchoolSummary>('/schools/join', { invite_code: inviteCode }).then((r) => r.data),
+
+  getSchoolDetail: (id: number) => http.get<SchoolDetail>(`/schools/${id}`).then((r) => r.data),
+
+  importToSchool: (id: number, questionIds: number[]) =>
+    http
+      .post<SchoolImportResult>(`/schools/${id}/import`, { question_ids: questionIds })
+      .then((r) => r.data),
+
+  removeSchoolQuestion: (schoolId: number, questionId: number) =>
+    http.delete(`/schools/${schoolId}/questions/${questionId}`).then((r) => r.data),
+
+  getSchoolQuestions: (
+    schoolId: number,
+    params: { page?: number; page_size?: number; question_type?: number; difficulty?: number },
+  ) =>
+    http
+      .get<PageResult<QuestionBrief>>(`/schools/${schoolId}/questions`, { params })
+      .then((r) => r.data),
 
   // 在线批量导入：LaTeX 文本解析成草稿批次，确认后写入题库
   createImport: (payload: { filename: string; content: string }) =>
