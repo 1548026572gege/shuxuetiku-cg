@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 import urllib.error
 import urllib.request
 
@@ -129,12 +130,18 @@ def chat_completion(
     messages: list[dict],
     timeout: int = 60,
     max_tokens: int | None = None,
+    temperature: float | None = None,
+    response_format: dict | None = None,
 ) -> str:
     """调用 OpenAI 兼容接口，返回首条回复的 content 文本。"""
     url = f"{base_url.rstrip('/')}/chat/completions"
     payload: dict = {"model": model, "messages": messages, "stream": False}
     if max_tokens:
         payload["max_tokens"] = max_tokens
+    if temperature is not None:
+        payload["temperature"] = temperature
+    if response_format:
+        payload["response_format"] = response_format
     request = urllib.request.Request(
         url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -204,10 +211,26 @@ def test_setting(setting: UserAiSetting) -> tuple[bool, str]:
 # ---------------------------------------------------------------- 批改
 
 SYSTEM_PROMPT = (
-    "你是资深高考数学阅卷老师，熟悉高考评分细则与分步给分。"
-    "请严格按照标准答案给学生作答评分，只输出 JSON，字段为 score、points、mistakes、suggestion、analysis。"
-    "score 为 0 到满分之间的数值；points 是得分点数组，mistakes 是失分原因数组，"
-    "suggestion 是改进建议，analysis 是逐步骤点评。"
+    "你是资深高考数学阅卷老师，必须按高考「分步赋分」规则评分，而不是只判断对错。\n"
+    "\n"
+    "评分步骤：\n"
+    "1. 以【参考解析】为准，把满分拆成 3—6 个得分点，为每个得分点分配分值，各点分值之和必须等于满分；\n"
+    "2. 逐个得分点对照学生作答，判定「完整得分 / 部分得分 / 不得分」，并写明理由；\n"
+    "3. 把各得分点的得分相加得到 score，必须体现部分给分，不得只给满分或零分。\n"
+    "\n"
+    "给分规则：\n"
+    "- 答案正确但缺少关键步骤：按缺失步骤扣分，不给满分；\n"
+    "- 思路与关键步骤正确、仅计算或书写错误：保留已完成步骤的分；\n"
+    "- 只写结论、没有过程：最多给满分的 20%；\n"
+    "- 空白、只写「略」「不会」或与题目无关：0 分；\n"
+    "- score 必须是各得分点得分的加和，且不超过满分。\n"
+    "\n"
+    "输出要求：只输出一个 JSON 对象，不要代码块、不要任何前后说明文字。字段为：\n"
+    "score：0 到满分之间的数值，允许一位小数；\n"
+    "points：得分点数组，每项形如「第 n 步：做法（得 2/2 分）理由」；\n"
+    "mistakes：失分原因数组，没有失分时为空数组；\n"
+    "suggestion：改进建议，不超过 80 字；\n"
+    "analysis：逐步骤点评。\n"
     "题目与答案中的 $...$ 为公式原文，引用时保持原样，不要改写或补全符号。"
 )
 
@@ -216,30 +239,65 @@ def _build_messages(question: Question, answer: str, max_score: float) -> list[d
     parts = [
         f"【题干】\n{question.stem}",
         f"【标准答案】\n{question.answer}",
-        f"【学生作答】\n{answer or '学生未填写'}",
-        f"【满分】{max_score} 分",
     ]
+    # 题库里的标准答案多数只存最终结论，得分点必须结合参考解析，否则只能按「只写结论」判分
+    if question.analysis:
+        parts.append(f"【参考解析】\n{question.analysis}")
+    parts.append(f"【学生作答】\n{answer or '学生未填写'}")
+    parts.append(f"【满分】{max_score} 分")
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": "\n\n".join(parts)},
     ]
 
 
+def _first_json_object(text: str) -> str | None:
+    """从左到右扫描第一个括号配平的 JSON 对象，忽略字符串内的花括号。"""
+    start = text.find("{")
+    while start != -1:
+        depth = 0
+        in_string = False
+        escaped = False
+        for index in range(start, len(text)):
+            char = text[index]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    in_string = False
+                continue
+            if char == '"':
+                in_string = True
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return text[start : index + 1]
+        start = text.find("{", start + 1)
+    return None
+
+
 def _parse_json(content: str) -> dict | None:
-    """剥离 ```json 代码块后解析；失败返回 None。"""
-    text = content.strip()
+    """剥离代码块与说明文字后解析首个 JSON 对象；容忍尾随逗号，失败返回 None。"""
+    text = (content or "").strip()
     if text.startswith("```"):
-        text = text.split("\n", 1)[-1] if "\n" in text else text
-        if text.rstrip().endswith("```"):
-            text = text.rstrip()[:-3]
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end <= start:
+        lines = text.splitlines()[1:]
+        while lines and lines[-1].strip().startswith("```"):
+            lines.pop()
+        text = "\n".join(lines).strip()
+    candidate = _first_json_object(text)
+    if candidate is None:
         return None
-    try:
-        data = json.loads(text[start : end + 1])
-    except json.JSONDecodeError:
-        return None
-    return data if isinstance(data, dict) else None
+    for attempt in (candidate, re.sub(r",\s*([}\]])", r"\1", candidate)):
+        try:
+            data = json.loads(attempt)
+        except json.JSONDecodeError:
+            continue
+        return data if isinstance(data, dict) else None
+    return None
 
 
 def _as_list(value) -> list[str]:
@@ -266,13 +324,26 @@ def grade_answer(
 ) -> dict:
     """调用模型批改解答题，返回 score/max_score/points/mistakes/suggestion/analysis。"""
     full_score = float(max_score or question.score or 12)
-    content = chat_completion(
-        setting.base_url,
-        decrypt_key(setting.api_key),
-        setting.model,
-        _build_messages(question, answer, full_score),
-        timeout=90,
-    )
+    messages = _build_messages(question, answer, full_score)
+    api_key = decrypt_key(setting.api_key)
+    try:
+        # 评分要求可复现，温度置 0；要求 JSON 输出可显著降低解析失败率
+        content = chat_completion(
+            setting.base_url,
+            api_key,
+            setting.model,
+            messages,
+            timeout=90,
+            temperature=0.0,
+            response_format={"type": "json_object"},
+        )
+    except RuntimeError as exc:
+        if not str(exc).startswith("HTTP 400"):
+            raise
+        # 部分 OpenAI 兼容接口不支持 response_format，退回普通调用
+        content = chat_completion(
+            setting.base_url, api_key, setting.model, messages, timeout=90, temperature=0.0
+        )
     data = _parse_json(content)
     if data is None:
         # 解析失败：把原文放进 analysis，分数留空由教师人工判定

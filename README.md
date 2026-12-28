@@ -115,20 +115,20 @@ python scripts/import_models.py            # 导入母题—变式清单并建�
 ```bash
 cd backend
 pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest                 # 22 个集成用例，使用临时数据库，不碰本地题库
+python -m pytest                 # 34 个集成用例，使用临时数据库，不碰本地题库
 ```
 
-- 用例覆盖：登录鉴权与令牌校验、选择/多选/填空判分、错题自动收录与复习阶段、主观题待批改、整卷交卷计分、教师批改回写成绩与满分重算、越界与重复批改、学生越权批改返回 403、卷库分组与整卷预览分节。
+- 用例覆盖：登录鉴权与令牌校验、选择/多选/填空判分、错题自动收录与复习阶段、主观题待批改、整卷交卷计分、教师批改回写成绩与满分重算、越界与重复批改、学生越权批改返回 403、卷库分组与整卷预览分节；AI 批改的 JSON 解析（代码块/夹带说明/尾逗号/非法输出）、分数夹取、提示词关键词与 HTTP 400 回退。
 - CI：`.github/workflows/ci.yml` 在推送与 PR 时跑后端 pytest 与前端 `npm run build`（含 `vue-tsc` 类型检查）。该仓库远端按 SHA 取对象会报 `mismatched algorithms` / `couldn't find remote ref`，因此工作流不用 `actions/checkout`，改为下载 `codeload` 源码包解压。
 
 AI 批改稳定性评测（会真实调用模型、产生费用，需先在某账号的「AI 设置」里配置 Key）：
 
 ```bash
 python scripts/ai_eval.py --user tester --dry-run   # 只看固定题集
-python scripts/ai_eval.py --user tester --limit 5 --repeats 2
+python scripts/ai_eval.py --user tester --limit 5 --repeats 2 --partial --solution
 ```
 
-脚本会对同一份作答重复采样，统计分数极差与标准差，报告写入 `scripts/reports/`（不入 Git）。
+脚本会对同一份作答重复采样，统计分数极差与标准差；`--partial` 采样「部分作答」（标准答案前半段），`--solution` 采样「完整解析」（参考解析全文），用来检验按步给分。报告写入 `scripts/reports/`（不入 Git）。
 
 内容质量抽检与接口性能基线（只读，不改数据）：
 
@@ -174,7 +174,7 @@ cd android && ./gradlew assembleDebug   # 产物 app/build/outputs/apk/debug/app
 
 - AI 功能需在「AI 设置」页填入自己的模型 API Key，平台不提供公共 Key、也不代收模型费用
 - 桌面端与安卓端为测试包：未做代码签名，APK 使用 debug 签名
-- AI 批改会自行重算参考答案，分数存在波动，结果需教师复核
+- AI 批改按步赋分：以参考解析拆得分点、逐点给分，缺步骤不满分、只写结论最多 20%；但得分点由模型自行拆解，部分作答的分数偏保守，结果仍需教师复核
 - 题目分值已按「客观题 5 分 / 主观题 12 分」统一口径补齐，真实卷面个别解答题分值可能不同，需要精确分值时应按原卷覆盖
 - 母题—变式当前为 13 + 15 道示范内容，规模化扩充仍需要教研投入
 - 教师批改接口已限制为教师/管理员，学生调用返回 403；导航中的「教师批改」「学生成绩」仅对教师角色展示
