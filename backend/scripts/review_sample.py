@@ -1,8 +1,8 @@
-"""导出 25 道正确性复核单（分层抽样，5 层 × 5 题）。
+"""导出分层正确性复核单（默认 25 道，5 层 × 5 题；可扩到 50 道）。
 
 与 quality_sample.py 的分层和种子一致，便于与第十二节的机器抽检结果对齐：
   近十年真题 / 早期真题 / 母题与变式 / 校本题目 / 结构化几何题
-每层随机取 5 道，导出题干、库内答案、库内解析与配图地址。
+每层随机取指定题数，导出题干、库内答案、库内解析与配图地址。
 
 复核分两遍，均由 AI 完成并留痕：
   AI 复核 A（预复核）——先按题意算一遍，与库内答案比对；
@@ -10,13 +10,18 @@
 两遍结论不一致、或与库内答案不一致的题，标注「待第三人裁定」。
 「教师签字」列保持空白，留给真实教师逐题签署——AI 复核不代替人类签字。
 
+结论文件可以按题号（code）或序号（从 1 开始）作键；先按题号查，查不到再按序号查，
+这样扩样时旧结论能按题号直接复用。
+
 用法：
     python scripts/review_sample.py --seed 20261228
-    python scripts/review_sample.py --per-stratum 5 --out scripts/reports/review_25.md
-    # 复核完成后把结论回填（键为汇总表序号，从 1 开始）
-    python scripts/review_sample.py \\
-        --verdicts scripts/data/review_25_verdicts.json \\
-        --verdicts-b scripts/data/review_25_verdicts_b.json
+    python scripts/review_sample.py --per-stratum 10 --out scripts/reports/review_50.md
+    # 复核完成后把结论回填
+    python scripts/review_sample.py --per-stratum 10 \\
+        --verdicts scripts/data/review_50_verdicts.json \\
+        --verdicts-b scripts/data/review_50_verdicts_b.json
+    # 导出本次抽到的题目（供逐题复算）
+    python scripts/review_sample.py --per-stratum 10 --dump-json scripts/data/review_50_questions.json
 """
 
 from __future__ import annotations
@@ -74,7 +79,12 @@ def main() -> int:
     parser.add_argument(
         "--verdicts-b",
         default="",
-        help="第二遍独立复算结论 JSON（键为序号，值含 verdict/opinion），用于回填 AI 复核 B 列",
+        help="第二遍独立复算结论 JSON（键为题号或序号，值含 verdict/opinion），用于回填 AI 复核 B 列",
+    )
+    parser.add_argument(
+        "--dump-json",
+        default="",
+        help="把本次抽到的题目导出为 JSON（题号、题干、选项、答案、解析），供逐题复算",
     )
     args = parser.parse_args()
 
@@ -84,6 +94,12 @@ def main() -> int:
     verdicts_b: dict = {}
     if args.verdicts_b:
         verdicts_b = json.loads(Path(args.verdicts_b).read_text(encoding="utf-8"))
+
+    def pick(table: dict, code: str, index: int) -> dict:
+        """结论表先按题号查，再按序号查，扩样时旧结论可按题号复用。"""
+        if code in table:
+            return table[code] or {}
+        return table.get(str(index), {}) or {}
 
     rng = random.Random(args.seed)
     rows: list[dict] = []
@@ -134,7 +150,7 @@ def main() -> int:
                     rows.append(load(question_id, STRATA[0][0]))
 
     lines = [
-        "# 分层正确性复核单（25 道）",
+        f"# 分层正确性复核单（{len(rows)} 道）",
         "",
         f"> 生成时间：{datetime.now():%Y-%m-%d %H:%M}　｜　随机种子：{args.seed}　｜　"
         f"分层与 `quality_sample.py` 一致（5 层 × {args.per_stratum} 题）",
@@ -152,8 +168,8 @@ def main() -> int:
     agreed = 0
     for index, row in enumerate(rows, start=1):
         question = row["question"]
-        first = verdicts.get(str(index), {})
-        second = verdicts_b.get(str(index), {})
+        first = pick(verdicts, question.code, index)
+        second = pick(verdicts_b, question.code, index)
         verdict_a = str(first.get("verdict") or "待填")
         verdict_b = str(second.get("verdict") or "待填")
         notes = [str(first.get("note") or "")]
@@ -194,9 +210,9 @@ def main() -> int:
             )
         )
         lines.append("")
-        verdict = verdicts.get(str(index), {})
+        verdict = pick(verdicts, question.code, index)
         opinion = str(verdict.get("opinion") or "（待填）")
-        second = verdicts_b.get(str(index), {})
+        second = pick(verdicts_b, question.code, index)
         opinion_b = str(second.get("opinion") or "（待填）")
         lines.append(f"- **AI 复核 A（预复核）意见**：{opinion}")
         lines.append(f"- **AI 复核 B（独立复算）意见**：{opinion_b}")
@@ -219,6 +235,27 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n".join(lines), encoding="utf-8")
     print(f"已导出 {len(rows)} 道复核题到 {out_path}")
+
+    if args.dump_json:
+        payload = [
+            {
+                "index": index,
+                "code": row["question"].code,
+                "stratum": row["stratum"],
+                "question_type": TYPE_NAMES.get(row["question"].question_type, ""),
+                "score": float(row["question"].score or 0),
+                "stem": row["question"].stem,
+                "options": row["options"],
+                "answer": row["question"].answer,
+                "analysis": row["question"].analysis or "",
+                "figures": row["figures"],
+            }
+            for index, row in enumerate(rows, start=1)
+        ]
+        dump_path = Path(args.dump_json)
+        dump_path.parent.mkdir(parents=True, exist_ok=True)
+        dump_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"题目已导出 {len(payload)} 道到 {dump_path}")
     return 0
 
 

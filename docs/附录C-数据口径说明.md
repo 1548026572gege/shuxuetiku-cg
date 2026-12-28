@@ -69,6 +69,9 @@ sqlite3 backend/data/shuxuetiku.db "select sum(answer is null or trim(answer)=''
 cd backend
 python scripts/quality_sample.py --per-stratum 10 --seed 20261228
 python scripts/review_sample.py --seed 20261228 --out scripts/reports/review_25.md
+python scripts/review_sample.py --per-stratum 10 --seed 20261228 \
+    --verdicts scripts/data/review_50_verdicts.json \
+    --verdicts-b scripts/data/review_50_verdicts_b.json --out scripts/reports/review_50.md
 ```
 
 客观题可机判率：
@@ -79,4 +82,4 @@ python scripts/audit_answer_machineable.py                      # 分类统计�
 python scripts/audit_answer_machineable.py --csv answer_audit.csv  # 全量清单
 ```
 
-抽检脚本按「近 10 年真题 / 早期真题 / 母题变式 / 校本 / 结构化几何题」分层随机取样，输出字段完整性、公式配平、分值范围、配图存在性等机器可判定项；`review_sample.py` 用同一分层与种子导出 25 道复核单，留出两名教师的结论列。首轮预复核（AI 辅助，独立题 23 道）未发现数学错误，另有 4 类数据瑕疵，详见 [验收测试记录](./验收测试记录.md) 第 12.1 节。**这仍不等于全库正确率**：样本仅 23 道，且尚未完成教师双人签署。
+抽检脚本按「近 10 年真题 / 早期真题 / 母题变式 / 校本 / 结构化几何题」分层随机取样，输出字段完整性、公式配平、分值范围、配图存在性等机器可判定项；`review_sample.py` 用同一分层与种子导出复核单，留出两名教师的结论列。首轮 25 道（独立题 23 道）未发现数学错误，另有 4 类数据瑕疵；扩容后 50 行（独立题 47 道）数学错误 0、存疑 2 道，详见 [验收测试记录](./验收测试记录.md) 第 12.1、12.2 节。**这仍不等于全库正确率**：两遍复核均由 AI 完成，教师双人签署尚未完成。
