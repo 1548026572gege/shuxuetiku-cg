@@ -82,6 +82,22 @@ def test_empty_objective_answer_rejected(client, student_token, auth, make_quest
     assert _submit(client, auth(student_token), fill.id, "2").status_code == 200
 
 
+def test_blank_subjective_answer_rejected(client, student_token, auth, make_question):
+    """解答题空白作答不进入批改队列：无文字也无图片时 400。"""
+    question = make_question(question_type=4, answer="参考解答", score=12)
+    assert _submit(client, auth(student_token), question.id, "   ").status_code == 400
+    assert _submit(client, auth(student_token), question.id, None).status_code == 400
+    # 只有图片也算有作答内容
+    with_image = _submit(
+        client,
+        auth(student_token),
+        question.id,
+        "",
+        image_urls=["/static/uploads/answers/1.jpg"],
+    )
+    assert with_image.status_code == 200
+
+
 def test_answer_history_has_max_score(client, student_token, auth, make_question):
     objective = make_question(question_type=1, answer="B")
     subjective = make_question(question_type=4, answer="略", score=15)

@@ -33,7 +33,7 @@ onMounted(async () => {
     <section class="hero">
       <div class="container hero-inner">
         <div class="hero-copy">
-          <span class="hero-eyebrow">1978 — 至今 · 高考数学真题库</span>
+          <span class="hero-eyebrow">1952 — 至今 · 高考数学真题库</span>
           <h1 class="hero-title">以真题为根，以母题为纲，<br />以变式为径，以反思成能力。</h1>
           <p class="hero-desc">
             结构化的题目、可追溯的考点、可迁移的方法、可复盘的错题。

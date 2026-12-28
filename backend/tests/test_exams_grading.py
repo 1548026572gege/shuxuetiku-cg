@@ -52,11 +52,12 @@ def exam_setup(client, student_token):
     return {"result": resp.json(), "ids": ids}
 
 
-def test_exam_submit_scores_objective_only(exam_setup):
+def test_exam_submit_full_score_matches_paper(exam_setup):
+    """交卷口径与试卷页一致：满分含解答题，得分只统计已判定的客观题。"""
     body = exam_setup["result"]
-    # 两道客观题各 5 分，答对一道；解答题不计入交卷得分
+    # 满分 = 客观 2×5 + 解答 12 = 22；解答题待批改，已得分只算答对的那道客观题
     assert body["score"] == 5.0
-    assert body["total_score"] == 10.0
+    assert body["total_score"] == 22.0
     assert body["correct_count"] == 1
     assert body["objective_count"] == 2
     assert body["subjective_count"] == 1

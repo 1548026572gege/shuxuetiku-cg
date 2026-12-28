@@ -1,12 +1,15 @@
-"""知识体系与示例题目种子数据（框架演示用，正式内容需按审核流程录入）。"""
+"""知识体系与演示账号种子数据。
+
+题目内容由导入管线（`scripts/import_questions.py` 等）灌入，本模块只负责两件事：
+按新课标建四级知识树、建一个演示学生账号与示例学习计划。
+知识树已存在即视为初始化完成，可重复调用。
+"""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.knowledge import KnowledgePoint
-from app.models.learning import Favorite, StudyPlan, User, UserAnswer, WrongQuestion
-from app.models.paper import Paper, PaperItem
-from app.models.question import Question, QuestionRelation, Tag
+from app.models.learning import StudyPlan, User
 
 from app.db.knowledge_tree import KP_TREE  # noqa: E402
 
@@ -66,17 +69,9 @@ def _create_knowledge(db: Session) -> dict[str, KnowledgePoint]:
     return kp_map
 
 
-def _get_or_create_tag(db: Session, name: str) -> Tag:
-    tag = db.execute(select(Tag).where(Tag.name == name)).scalars().first()
-    if tag is None:
-        tag = Tag(name=name)
-        db.add(tag)
-        db.flush()
-    return tag
-
-
 def seed(db: Session) -> None:
-    if db.execute(select(Question.id).limit(1)).first() is not None:
+    # 知识树已存在即视为初始化完成，避免重复调用时重复建树
+    if db.execute(select(KnowledgePoint.id).limit(1)).first() is not None:
         return
 
     user = db.execute(select(User).where(User.id == 1)).scalars().first()
@@ -85,121 +80,7 @@ def seed(db: Session) -> None:
         db.add(user)
         db.flush()
 
-    kp_map = _create_knowledge(db)
-    question_map: dict[str, Question] = {}
-
-    for item in QUESTIONS:
-        kp = kp_map.get(item["kp"])
-        question = Question(
-            code=item["code"],
-            origin=item["origin"],
-            stem=item["stem"],
-            options=item.get("options"),
-            answer=item["answer"],
-            analysis=item.get("analysis"),
-            board_content=item.get("board_content"),
-            tips=item.get("tips"),
-            summary=item.get("summary"),
-            pitfalls=item.get("pitfalls"),
-            question_type=item["question_type"],
-            difficulty=item["difficulty"],
-            year=item.get("year"),
-            paper=item.get("paper"),
-            region=item.get("region"),
-            source=item.get("source"),
-            stage=item.get("stage"),
-            score=item.get("score"),
-            duration=item.get("duration"),
-            status=2,
-            primary_kp_id=kp.id if kp else None,
-        )
-        db.add(question)
-        if kp is not None:
-            question.knowledge_points.append(kp)
-        for tag_name in item.get("tags", []):
-            question.tags.append(_get_or_create_tag(db, tag_name))
-        db.flush()
-        question_map[question.code] = question
-
-    for relation in RELATIONS:
-        source = question_map.get(relation["from"])
-        target = question_map.get(relation["to"])
-        if source is None or target is None:
-            continue
-        db.add(
-            QuestionRelation(
-                from_question_id=source.id,
-                to_question_id=target.id,
-                relation_type=relation["type"],
-                change_point=relation["change"],
-            )
-        )
-
-    # 演示组卷结果：真题 4 题，满分 20 分
-    demo_paper = Paper(
-        title="一轮复习 · 集合与复数基础卷",
-        subtitle="自动组卷示例：单选 4 题，建议用时 20 分钟",
-        stage="一轮",
-        duration=20,
-        created_by=user.id,
-    )
-    for index, code in enumerate(
-        ("2022-新高考Ⅰ卷-01", "2023-新课标Ⅰ卷-01", "2021-新高考Ⅰ卷-01", "2022-新高考Ⅰ卷-02"),
-        start=1,
-    ):
-        question = question_map.get(code)
-        if question is None:
-            continue
-        demo_paper.items.append(
-            PaperItem(
-                question_id=question.id,
-                question_type=question.question_type,
-                section_order=1,
-                order_no=index,
-                score=5,
-            )
-        )
-    if demo_paper.items:
-        demo_paper.question_count = len(demo_paper.items)
-        demo_paper.total_score = 5 * len(demo_paper.items)
-        db.add(demo_paper)
-
-    # 演示学习数据：错题、收藏、作答记录、学习计划
-    demo_wrong = [
-        ("2023-新课标Ⅰ卷-02", "计算失误", 0),
-        ("2021-新高考Ⅰ卷-13", "知识漏洞", 1),
-        ("母题-数列-02", "方法缺失", 0),
-    ]
-    for code, reason, mastery in demo_wrong:
-        question = question_map.get(code)
-        if question is None:
-            continue
-        db.add(WrongQuestion(user_id=user.id, question_id=question.id, reason=reason, mastery=mastery))
-
-    for code in ("母题-函数-01", "母题-导数-01"):
-        question = question_map.get(code)
-        if question is None:
-            continue
-        db.add(Favorite(user_id=user.id, question_id=question.id, note="方法值得反复看"))
-
-    demo_answers = [
-        ("2022-新高考Ⅰ卷-01", "D", True, 70),
-        ("2023-新课标Ⅰ卷-02", "B", False, 130),
-        ("2020-全国Ⅰ卷-理-01", "D", True, 85),
-    ]
-    for code, answer, correct, duration in demo_answers:
-        question = question_map.get(code)
-        if question is None:
-            continue
-        db.add(
-            UserAnswer(
-                user_id=user.id,
-                question_id=question.id,
-                answer=answer,
-                is_correct=correct,
-                duration=duration,
-            )
-        )
+    _create_knowledge(db)
 
     db.add(
         StudyPlan(

@@ -95,18 +95,24 @@ python scripts/seed_accounts.py --reset    # 重置密码与角色
 
 ## 题库数据
 
-仓库只包含代码，不包含题库数据与配图。数据需从原始 LaTeX 仓库导入：
+仓库只包含代码，不包含题库数据与配图。数据需从原始 LaTeX 仓库导入，**按下面顺序全部执行**（漏掉任何一步都会导致知识节点、分值、配图或解析不完整）：
 
 ```bash
 cd backend
-python scripts/import_gaokaomath.py        # 真题主库
-python scripts/import_gaokao_compilation.py  # 汇编卷
-python scripts/render_figures.py           # 渲染 TikZ 配图
-python scripts/build_fts.py                # 建全文索引
-python scripts/seed_lessons.py             # 生成专题课程初稿
-python scripts/fill_scores.py              # 按题型统一口径补齐分值（默认只预览，加 --apply 写入）
-python scripts/import_models.py            # 导入母题—变式清单并建立关联（默认只预览）
+python scripts/import_gaokaomath.py            # 真题主库（1952—1965、1977—）
+python scripts/import_gaokao_compilation.py    # 汇编卷
+python scripts/link_knowledge_points.py        # 题目挂考点（主考点 + 多标签）
+python scripts/sync_topics.py                  # 补齐第四级题型（节点 255 → 256）
+python scripts/fill_scores.py --apply          # 按题型统一补齐分值（默认只预览）
+python scripts/build_fts.py                    # 建全文索引
+python scripts/import_models.py --apply        # 导入母题—变式清单并建立关联（默认只预览）
+python scripts/seed_lessons.py                 # 生成专题课程初稿
+python scripts/render_figures.py               # 渲染 TikZ 配图（有 TeX 环境时）
+python scripts/import_bitmap_figures.py --apply # 导入位图配图（无 TeX 环境的替代方案）
+python scripts/fill_analysis_from_duplicate.py # 用重复真题的解析补空缺
 ```
+
+**口径说明**：上文「数据现状」里的 16,293 题 / 768 卷 / 2,599 配图 / 解析覆盖 100% 是本机发布库的数字；从零重建后题量取决于上游 LaTeX 仓库当时的内容，会略少（第三方复现为 16,276 题 / 765 卷 / 2,593 图）。上游有约 3% 的题目没有解析，`fill_analysis_from_duplicate.py` 只能补回一部分，剩余依赖作者本地批次文本（仓库不提供），所以重建库的解析覆盖通常低于 100%。
 
 题目来源与许可说明见 [ATTRIBUTION.md](./ATTRIBUTION.md)。
 
@@ -115,10 +121,10 @@ python scripts/import_models.py            # 导入母题—变式清单并建�
 ```bash
 cd backend
 pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest                 # 34 个集成用例，使用临时数据库，不碰本地题库
+python -m pytest                 # 49 个集成用例，使用临时数据库，不碰本地题库
 ```
 
-- 用例覆盖：登录鉴权与令牌校验、选择/多选/填空判分、错题自动收录与复习阶段、主观题待批改、整卷交卷计分、教师批改回写成绩与满分重算、越界与重复批改、学生越权批改返回 403、卷库分组与整卷预览分节；AI 批改的 JSON 解析（代码块/夹带说明/尾逗号/非法输出）、分数夹取、提示词关键词与 HTTP 400 回退。
+- 用例覆盖：空库初始化（`seed()` 建 12 模块知识树、可重复调用）、登录鉴权与令牌校验、选择/多选/填空判分（空答案 400）、错题自动收录与复习阶段、主观题待批改（空白作答 400）、整卷交卷计分（满分含解答题、得分只算客观题）、教师批改回写成绩与满分重算、越界与重复批改、学生越权批改返回 403、卷库分组与整卷预览分节；AI 批改的 JSON 解析（代码块/夹带说明/尾逗号/非法输出）、分数夹取、提示词关键词与 HTTP 400 回退、题目质量看板与答案可机判率。
 - CI：`.github/workflows/ci.yml` 在推送与 PR 时跑后端 pytest 与前端 `npm run build`（含 `vue-tsc` 类型检查）。该仓库远端按 SHA 取对象会报 `mismatched algorithms` / `couldn't find remote ref`，因此工作流不用 `actions/checkout`，改为下载 `codeload` 源码包解压。
 
 AI 批改稳定性评测（会真实调用模型、产生费用，需先在某账号的「AI 设置」里配置 Key）：

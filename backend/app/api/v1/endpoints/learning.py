@@ -278,11 +278,15 @@ def create_answer(
     if question is None:
         raise HTTPException(status_code=404, detail="题目不存在")
 
-    # 选择/填空属于客观题：空答案无法判分，直接拦截，避免产生无效作答记录
-    if question.question_type in (1, 2, 3) and not (payload.answer or "").strip():
-        raise HTTPException(status_code=400, detail="请先选择或填写答案再提交")
-
     image_urls = payload.image_urls or []
+    text = (payload.answer or "").strip()
+    # 选择/填空属于客观题：空答案无法判分，直接拦截，避免产生无效作答记录
+    if question.question_type in (1, 2, 3) and not text:
+        raise HTTPException(status_code=400, detail="请先选择或填写答案再提交")
+    # 解答题进批改队列至少要有一份作答内容（文字或图片），空白记录没有批改价值
+    if question.question_type in (4, 5, 6) and not text and not image_urls:
+        raise HTTPException(status_code=400, detail="请先填写作答内容或上传作答图片再提交")
+
     if len(image_urls) > MAX_ANSWER_IMAGES:
         raise HTTPException(status_code=400, detail="作答图片最多 3 张")
     for url in image_urls:

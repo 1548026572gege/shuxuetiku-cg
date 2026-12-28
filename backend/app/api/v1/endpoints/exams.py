@@ -50,6 +50,7 @@ def submit_exam(
     score = 0.0
     total = 0.0
     correct_count = 0
+    objective_count = 0
     wrong_collected = 0
     subjective_count = 0
 
@@ -85,11 +86,16 @@ def submit_exam(
         )
         wrong_collected += int(collected)
 
-        full_score = OBJECTIVE_SCORE if is_objective else 0.0
+        # 满分口径与试卷页一致：优先用题目自带分值（客观题 5、解答题 12），缺省时按客观 5 分、解答 10 分
+        if question.score is not None:
+            full_score = float(question.score)
+        else:
+            full_score = OBJECTIVE_SCORE if is_objective else SUBJECTIVE_DEFAULT_SCORE
         earned = full_score if final is True else 0.0
         score += earned
         total += full_score
         correct_count += int(final is True)
+        objective_count += int(is_objective)
         subjective_count += int(not is_objective)
 
         # 客观题记对错与得分；解答题留空（is_correct/score 均为 NULL）等教师批改后再计分
@@ -125,7 +131,7 @@ def submit_exam(
         score=score,
         total_score=total,
         correct_count=correct_count,
-        objective_count=sum(1 for item in results if item.score > 0),
+        objective_count=objective_count,
         subjective_count=subjective_count,
         wrong_collected=wrong_collected,
         duration=payload.duration,

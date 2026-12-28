@@ -1,6 +1,7 @@
 """调用本机 Chromium 内核浏览器，将试卷 HTML 打印为 PDF。"""
 
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -12,10 +13,16 @@ _CANDIDATES = [
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
     "/usr/bin/google-chrome",
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
 ]
+
+# 命令名兜底：PATH 里能找到时按名字取，覆盖非标准安装路径（Homebrew、snap 等）
+_COMMANDS = ("google-chrome", "chrome", "chromium", "chromium-browser", "msedge")
 
 
 def chromium_path() -> str | None:
@@ -27,6 +34,10 @@ def chromium_path() -> str | None:
     for candidate in _CANDIDATES:
         if Path(candidate).exists():
             return candidate
+    for command in _COMMANDS:
+        found = shutil.which(command)
+        if found:
+            return found
     return None
 
 
