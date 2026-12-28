@@ -25,7 +25,7 @@ const primaryItems = [
   { path: '/recommend', label: '智能推荐' },
 ]
 
-const navGroups = [
+const baseNavGroups = [
   {
     label: '学习',
     items: [
@@ -69,9 +69,22 @@ const accountItems = [
   ...(isNativeShell ? [{ path: '/connect', label: '连接服务器' }] : []),
 ]
 
-const navPaths = [...primaryItems, ...navGroups.flatMap((group) => group.items), ...accountItems].map(
-  (item) => item.path,
+// 批改与成绩属于教师端能力，学生账号不展示入口（接口侧同时由 require_teacher 兜底）
+const teacherOnlyPaths = new Set(['/grading', '/grading/students'])
+const isTeacher = computed(() => ['teacher', 'admin'].includes(auth.user?.role || ''))
+
+const navGroups = computed(() =>
+  baseNavGroups.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => isTeacher.value || !teacherOnlyPaths.has(item.path)),
+  })),
 )
+
+const navPaths = [
+  ...primaryItems,
+  ...baseNavGroups.flatMap((group) => group.items),
+  ...accountItems,
+].map((item) => item.path)
 
 function isActive(path: string): boolean {
   if (path === '/') return route.path === '/'
@@ -123,7 +136,7 @@ watch(
 )
 
 function groupActive(label: string): boolean {
-  const group = navGroups.find((item) => item.label === label)
+  const group = navGroups.value.find((item) => item.label === label)
   return group ? group.items.some((item) => isActive(item.path)) : false
 }
 

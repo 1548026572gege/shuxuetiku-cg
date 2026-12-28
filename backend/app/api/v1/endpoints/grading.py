@@ -1,6 +1,6 @@
 """教师人工批改：待批改队列、批改历史、统计与学生可见评分。
 
-演示环境暂不区分教师角色：只要登录即可进入队列并批改（页面上有小字说明）。
+仅教师与管理员可以批改：学生提交后进入待批改队列，由教师评分并回写整卷成绩。
 """
 
 from __future__ import annotations
@@ -418,11 +418,13 @@ def _recalc_paper_score(db: Session, paper_record_id: int) -> float | None:
 
 
 @router.post("/grading/{answer_id}", response_model=GradeResult, summary="教师人工批改")
-def grade_answer(    answer_id: int,
+def grade_answer(
+    answer_id: int,
     payload: GradeIn,
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    user: User = Depends(require_teacher),
 ) -> GradeResult:
+    user_id = user.id
     record = db.get(UserAnswer, answer_id)
     if record is None:
         raise HTTPException(status_code=404, detail="作答记录不存在")

@@ -111,6 +111,20 @@ def test_grading_writes_back_paper_score(client, student_token, teacher_token, e
     assert again.status_code == 409
 
 
+def test_student_cannot_grade(client, student_token, auth, make_question):
+    """批改属于教师端能力：学生调用直接 403。"""
+    question = make_question(question_type=4, answer="略", score=10)
+    submitted = client.post(
+        "/api/answers",
+        json={"question_id": question.id, "answer": "学生作答"},
+        headers=auth(student_token),
+    ).json()
+    resp = client.post(
+        f"/api/grading/{submitted['id']}", json={"score": 10}, headers=auth(student_token)
+    )
+    assert resp.status_code == 403
+
+
 def test_grading_requires_login(client, student_token, auth, make_question):
     question = make_question(question_type=4, answer="略", score=10)
     submitted = client.post(
