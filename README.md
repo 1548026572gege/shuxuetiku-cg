@@ -119,7 +119,7 @@ python -m pytest                 # 21 个集成用例，使用临时数据库，
 ```
 
 - 用例覆盖：登录鉴权与令牌校验、选择/多选/填空判分、错题自动收录与复习阶段、主观题待批改、整卷交卷计分、教师批改回写成绩与满分重算、越界与重复批改、卷库分组与整卷预览分节。
-- CI：`.github/workflows/ci.yml` 在推送与 PR 时跑后端 pytest 与前端 `npm run build`（含 `vue-tsc` 类型检查）。
+- CI：`.github/workflows/ci.yml` 在推送与 PR 时跑后端 pytest 与前端 `npm run build`（含 `vue-tsc` 类型检查）。该仓库远端按 SHA 取对象会报 `mismatched algorithms` / `couldn't find remote ref`，因此工作流不用 `actions/checkout`，改为下载 `codeload` 源码包解压。
 
 AI 批改稳定性评测（会真实调用模型、产生费用，需先在某账号的「AI 设置」里配置 Key）：
 
@@ -160,6 +160,7 @@ cd android && ./gradlew assembleDebug   # 产物 app/build/outputs/apk/debug/app
 - AI 批改会自行重算参考答案，分数存在波动，结果需教师复核
 - 题目分值已按「客观题 5 分 / 主观题 12 分」统一口径补齐，真实卷面个别解答题分值可能不同，需要精确分值时应按原卷覆盖
 - 母题—变式当前为 13 + 15 道示范内容，规模化扩充仍需要教研投入
+- 教师批改接口目前只要求登录（沿用早期演示口径），未强制 `teacher` 角色；「学生成绩」等接口已用 `require_teacher` 限制
 
 ## 许可
 
