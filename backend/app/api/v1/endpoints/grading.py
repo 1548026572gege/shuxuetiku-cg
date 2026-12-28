@@ -139,7 +139,7 @@ def list_pending_grades(
     paper: str | None = Query(None, description="按整卷筛选，形如 2023-天津卷"),
     paper_record_id: int | None = Query(None, description="按整卷成绩记录筛选"),
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    _: User = Depends(require_teacher),
 ) -> Page[PendingGradeItem]:
     stmt = (
         select(UserAnswer, User, PaperRecord)
@@ -196,7 +196,7 @@ def list_graded_history(
     paper: str | None = Query(None, description="按整卷筛选，形如 2023-天津卷"),
     paper_record_id: int | None = Query(None, description="按整卷成绩记录筛选"),
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    _: User = Depends(require_teacher),
 ) -> Page[GradeHistoryItem]:
     student = aliased(User)
     grader = aliased(User)
@@ -241,7 +241,7 @@ def list_graded_history(
 @router.get("/grading/summary", response_model=GradeSummary, summary="批改台统计")
 def grading_summary(
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    _: User = Depends(require_teacher),
 ) -> GradeSummary:
     base = (
         select(func.count())

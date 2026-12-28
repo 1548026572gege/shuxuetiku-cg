@@ -69,8 +69,8 @@ const accountItems = [
   ...(isNativeShell ? [{ path: '/connect', label: '连接服务器' }] : []),
 ]
 
-// 批改与成绩属于教师端能力，学生账号不展示入口（接口侧同时由 require_teacher 兜底）
-const teacherOnlyPaths = new Set(['/grading', '/grading/students'])
+// 批改、成绩、质量、看板与题导入属于教师端能力，学生账号不展示入口（接口侧同时由 require_teacher 兜底）
+const teacherOnlyPaths = new Set(['/teacher', '/grading', '/grading/students', '/quality', '/dashboard', '/imports'])
 const isTeacher = computed(() => ['teacher', 'admin'].includes(auth.user?.role || ''))
 
 const navGroups = computed(() =>

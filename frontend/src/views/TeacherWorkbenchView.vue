@@ -148,7 +148,7 @@ onMounted(async () => {
       <div>
         <h1 class="page-title">教师工作台</h1>
         <p class="page-subtitle">审核、批改、学情一页直达：待审解析裁决后立即写入题目，批改与薄弱点同步可查</p>
-        <p class="muted small">演示环境：暂不区分教师角色，所有登录用户均可审核与批改</p>
+        <p class="muted small">仅教师与管理员账号可审核与批改，学生账号无法进入本页</p>
       </div>
     </div>
 

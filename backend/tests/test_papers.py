@@ -43,3 +43,38 @@ def test_real_paper_preview_sections(client, make_question):
 def test_real_paper_missing_returns_404(client):
     resp = client.get("/api/papers/real", params={"year": 2095, "paper": "不存在的卷"})
     assert resp.status_code == 404
+
+
+def test_remove_paper_item_recalculates_meta(client, student_token, auth, make_question):
+    """自建卷移除题目后，题数、总分与序号都要按剩余题目重算。"""
+    first = make_question(question_type=1, answer="A", score=5)
+    second = make_question(question_type=1, answer="B", score=5)
+    third = make_question(question_type=4, answer="略", score=12)
+    created = client.post(
+        "/api/papers/custom",
+        json={
+            "title": "pytest 自建卷",
+            "items": [
+                {"question_id": first.id, "score": 5},
+                {"question_id": second.id, "score": 5},
+                {"question_id": third.id, "score": 12},
+            ],
+        },
+        headers=auth(student_token),
+    ).json()
+    assert created["question_count"] == 3
+    assert created["total_score"] == 22.0
+
+    removed = client.delete(
+        f"/api/papers/custom/{created['id']}/items/{created['items'][-1]['id']}",
+        headers=auth(student_token),
+    )
+    assert removed.status_code == 200, removed.text
+    body = removed.json()
+    assert body["question_count"] == 2
+    assert body["total_score"] == 10.0
+    assert [item["order_no"] for item in body["items"]] == [1, 2]
+
+    detail = client.get(f"/api/papers/custom/{created['id']}").json()
+    assert detail["question_count"] == 2
+    assert detail["total_score"] == 10.0

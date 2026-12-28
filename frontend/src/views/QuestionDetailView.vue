@@ -59,6 +59,7 @@ const resultText = computed(() => {
   if (current.is_correct === false) {
     return current.auto_collected ? '回答错误，已自动收录到错题本' : '回答错误'
   }
+  if (current.answer && current.answer.trim()) return '已提交，等待教师批改'
   return '已记录本次作答'
 })
 
@@ -411,12 +412,23 @@ function toggleOption(key: string) {
 
 async function submitAnswer(selfAssessment?: boolean) {
   if (!question.value || submitting.value) return
+  // 选择题、填空题、解答题统一取当前作答内容，解答题文字作答也会写入后端待教师批改
+  const answer = isChoice.value
+    ? selected.value.join('')
+    : isFill.value
+      ? fillAnswer.value.trim()
+      : solveAnswer.value.trim()
+  if (!answer && !answerImages.value.length) {
+    notice.value = isSolveQuestion.value ? '请先写下解答过程或上传作答图片' : '请先填写答案'
+    return
+  }
   submitting.value = true
   try {
     result.value = await api.submitAnswer({
       question_id: question.value.id,
-      answer: isChoice.value ? selected.value.join('') : isFill.value ? fillAnswer.value : null,
-      is_correct: selfAssessment ?? null,
+      answer: answer || null,
+      // 解答题不再由学生自评直接给分：练习模式留空待批改，仅错题复习模式保留自评
+      is_correct: isSolveQuestion.value && !reviewMode.value ? null : (selfAssessment ?? null),
       duration: Math.max(1, Math.round((Date.now() - startedAt) / 1000)),
       mode: reviewMode.value ? 'review' : 'practice',
       image_urls: answerImages.value,
@@ -615,10 +627,23 @@ watch(
               <p v-if="imageError" class="ai-error small">{{ imageError }}</p>
             </div>
             <div class="row wrap gap-8 solve-actions">
-              <span class="muted small">主观题不自动判分，对照答案后可自评：</span>
-              <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(true)">我答对了</button>
-              <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(false)">我答错了</button>
-              <button class="btn btn-primary" type="button" :disabled="aiBusy" @click="runAiGrade">
+              <template v-if="reviewMode">
+                <span class="muted small">错题复习：对照答案后自评</span>
+                <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(true)">我答对了</button>
+                <button class="btn" type="button" :disabled="submitting" @click="submitAnswer(false)">我答错了</button>
+              </template>
+              <template v-else>
+                <span class="muted small">主观题不自动判分，提交后进入教师待批改队列</span>
+                <button
+                  class="btn btn-primary"
+                  type="button"
+                  :disabled="submitting"
+                  @click="submitAnswer()"
+                >
+                  {{ submitting ? '提交中…' : '提交作答（待批改）' }}
+                </button>
+              </template>
+              <button class="btn" type="button" :disabled="aiBusy" @click="runAiGrade">
                 {{ aiBusy ? 'AI 批改中…' : 'AI 批改' }}
               </button>
             </div>

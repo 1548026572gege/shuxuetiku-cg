@@ -11,6 +11,9 @@ const error = ref('')
 const activeMastery = ref<number | undefined>(undefined)
 const dueOnly = ref(false)
 const busyId = ref<number | null>(null)
+// 错因就地编辑：一次只编辑一条
+const editingId = ref<number | null>(null)
+const reasonDraft = ref('')
 
 function masteryChipClass(mastery: number): string {
   if (mastery === 2) return 'chip-green'
@@ -88,6 +91,29 @@ async function remove(item: WrongQuestionItem) {
   }
 }
 
+function startEditReason(item: WrongQuestionItem) {
+  editingId.value = item.id
+  reasonDraft.value = item.reason ?? ''
+}
+
+function cancelEditReason() {
+  editingId.value = null
+  reasonDraft.value = ''
+}
+
+async function saveReason(item: WrongQuestionItem) {
+  busyId.value = item.id
+  try {
+    const updated = await api.updateWrongQuestion(item.id, { reason: reasonDraft.value.trim() })
+    item.reason = updated.reason
+    editingId.value = null
+  } catch (err) {
+    error.value = (err as Error).message
+  } finally {
+    busyId.value = null
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -136,10 +162,28 @@ onMounted(load)
           <MathText :text="item.question.stem" />
         </RouterLink>
 
+        <div v-if="editingId === item.id" class="reason-editor">
+          <input
+            v-model="reasonDraft"
+            class="input"
+            type="text"
+            maxlength="100"
+            placeholder="例如：复数模计算失误"
+            @keyup.enter="saveReason(item)"
+          />
+          <button class="btn btn-sm btn-primary" type="button" :disabled="busyId === item.id" @click="saveReason(item)">
+            保存错因
+          </button>
+          <button class="btn btn-sm btn-ghost" type="button" @click="cancelEditReason">取消</button>
+        </div>
+
         <div class="row wrap gap-8 wrong-actions">
           <RouterLink class="btn btn-sm btn-primary" :to="`/questions/${item.question_id}?mode=review`">
             重做并自动判分
           </RouterLink>
+          <button class="btn btn-sm" :disabled="busyId === item.id" @click="startEditReason(item)">
+            {{ item.reason ? '编辑错因' : '标注错因' }}
+          </button>
           <button class="btn btn-sm" :disabled="busyId === item.id" @click="retry(item)">标记重做一次</button>
           <button class="btn btn-sm" :disabled="busyId === item.id" @click="toggleMastery(item)">
             {{ item.mastery === 2 ? '标记为未掌握' : '标记为已掌握' }}
@@ -215,6 +259,18 @@ onMounted(load)
 .wrong-actions {
   padding-top: 12px;
   border-top: 1px dashed var(--c-line);
+}
+
+.reason-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.reason-editor .input {
+  flex: 1;
+  min-width: 200px;
 }
 
 .due-text {

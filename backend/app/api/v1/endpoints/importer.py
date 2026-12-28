@@ -13,9 +13,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_user_id
+from app.api.deps import require_teacher
 from app.db.base import get_db
 from app.models.importer import ImportBatch, ImportItem
+from app.models.learning import User
 from app.models.question import Question
 from app.schemas.common import Message, Page
 from app.schemas.importer import (
@@ -46,6 +47,18 @@ def _clip(text: str | None, limit: int) -> str | None:
 def _stem_summary(stem: str) -> str:
     text = re.sub(r"\s+", " ", stem or "").strip()
     return text[:STEM_SUMMARY] + ("…" if len(text) > STEM_SUMMARY else "")
+
+
+def _find_duplicate(db: Session, code: str, stem: str, answer: str) -> Question | None:
+    """题号相同，或题干与答案完全一致的题目视为重复，保证同一段文本重复导入幂等。"""
+    return db.execute(
+        select(Question)
+        .where(
+            (Question.code == code)
+            | ((Question.stem == stem) & (Question.answer == answer))
+        )
+        .limit(1)
+    ).scalars().first()
 
 
 def _counts_map(db: Session, batch_ids: list[int]) -> dict[int, dict[str, int]]:
@@ -123,7 +136,7 @@ def _detail(
 def create_import(
     payload: ImportIn,
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    user: User = Depends(require_teacher),
 ) -> ImportBatchDetailOut:
     content = payload.content or ""
     if not content.strip():
@@ -140,7 +153,7 @@ def create_import(
     parsed = sum(1 for draft in drafts if not draft.error)
     batch = ImportBatch(
         filename=filename,
-        created_by=user_id,
+        created_by=user.id,
         status="draft",
         total=len(drafts),
         parsed=parsed,
@@ -163,6 +176,23 @@ def create_import(
             continue
         if not draft.code:
             draft.code = f"IMPORT-{batch.id}-{index:02d}"
+        # 重复导入同一段文本：题号或题干答案与题库一致时直接标记跳过，不再生成新题
+        duplicate = _find_duplicate(
+            db,
+            draft.code,
+            str(draft.stem or "").strip(),
+            str(draft.answer or "").strip(),
+        )
+        if duplicate is not None:
+            db.add(
+                ImportItem(
+                    batch_id=batch.id,
+                    payload=draft.as_payload(),
+                    status="skipped",
+                    message="与题库已有题目重复，已跳过",
+                )
+            )
+            continue
         db.add(
             ImportItem(
                 batch_id=batch.id,
@@ -181,9 +211,9 @@ def list_imports(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    user: User = Depends(require_teacher),
 ) -> Page[ImportBatchOut]:
-    stmt = select(ImportBatch).where(ImportBatch.created_by == user_id)
+    stmt = select(ImportBatch).where(ImportBatch.created_by == user.id)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     batches = db.execute(
         stmt.order_by(ImportBatch.id.desc())
@@ -203,7 +233,7 @@ def get_import(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    user: User = Depends(require_teacher),
 ) -> ImportBatchDetailOut:
     batch = db.get(ImportBatch, batch_id)
     if batch is None:
@@ -217,7 +247,7 @@ def get_import(
 def commit_import(
     batch_id: int,
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    user: User = Depends(require_teacher),
 ) -> ImportCommitResult:
     batch = db.get(ImportBatch, batch_id)
     if batch is None:
@@ -242,10 +272,10 @@ def commit_import(
             item.message = "题干或答案为空，无法入库"
             errors.append(f"{code}：题干或答案为空")
             continue
-        if db.scalar(select(Question.id).where(Question.code == code)) is not None:
+        if _find_duplicate(db, code, stem, answer) is not None:
             item.status = "skipped"
-            item.message = "题号已存在，已跳过"
-            errors.append(f"{code}：题号已存在，已跳过")
+            item.message = "题号或题干答案与题库已有题目重复，已跳过"
+            errors.append(f"{code}：与已有题目重复，已跳过")
             skipped += 1
             continue
 
@@ -281,12 +311,12 @@ def commit_import(
 def delete_import(
     batch_id: int,
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    user: User = Depends(require_teacher),
 ) -> Message:
     batch = db.get(ImportBatch, batch_id)
     if batch is None:
         raise HTTPException(status_code=404, detail="导入批次不存在")
-    if batch.created_by is not None and batch.created_by != user_id:
+    if batch.created_by is not None and batch.created_by != user.id:
         raise HTTPException(status_code=403, detail="只能删除自己创建的导入批次")
     db.delete(batch)
     db.commit()

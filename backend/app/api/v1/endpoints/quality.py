@@ -1,6 +1,6 @@
 """题目质量看板与难度校准接口。
 
-四个接口均需登录：概况、异常清单、难度建议、按实测校准难度（默认 dry_run 只预览）。
+四个接口均需教师/管理员账号：概况、异常清单、难度建议、按实测校准难度（默认 dry_run 只预览）。
 """
 
 from __future__ import annotations
@@ -8,8 +8,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_user_id
+from app.api.deps import require_teacher
 from app.db.base import get_db
+from app.models.learning import User
 from app.schemas.quality import (
     CalibrateIn,
     CalibrateOut,
@@ -24,7 +25,7 @@ router = APIRouter()
 
 @router.get("/overview", response_model=OverviewOut, summary="题库质量概况")
 def quality_overview(
-    db: Session = Depends(get_db), _: int = Depends(require_user_id)
+    db: Session = Depends(get_db), _: User = Depends(require_teacher)
 ) -> OverviewOut:
     return OverviewOut(**quality.overview(db))
 
@@ -35,7 +36,7 @@ def quality_issues(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    _: int = Depends(require_user_id),
+    _: User = Depends(require_teacher),
 ) -> IssuePage:
     return IssuePage(**quality.issue_list(db, kind, page=page, page_size=page_size))
 
@@ -48,7 +49,7 @@ def quality_issues(
 def quality_difficulty_suggestions(
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
-    _: int = Depends(require_user_id),
+    _: User = Depends(require_teacher),
 ) -> list[DifficultySuggestionOut]:
     rows = quality.difficulty_suggestions(db, limit=limit)
     return [DifficultySuggestionOut(**row) for row in rows]
@@ -58,10 +59,10 @@ def quality_difficulty_suggestions(
 def quality_calibrate(
     payload: CalibrateIn,
     db: Session = Depends(get_db),
-    user_id: int = Depends(require_user_id),
+    user: User = Depends(require_teacher),
 ) -> CalibrateOut:
     result = quality.calibrate(
-        db, payload.question_ids, dry_run=payload.dry_run, editor_id=user_id
+        db, payload.question_ids, dry_run=payload.dry_run, editor_id=user.id
     )
     if not payload.dry_run:
         db.commit()

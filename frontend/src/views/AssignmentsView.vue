@@ -12,7 +12,8 @@ const noticeError = ref(false)
 // 标记完成弹窗：note 备注、duration 用时（分钟）
 const modalId = ref<number | null>(null)
 const note = ref('')
-const duration = ref('')
+// 输入框是 type="number"，Vue 会把 v-model 值转成数字，这里允许两种类型
+const duration = ref<string | number>('')
 const submitting = ref(false)
 
 const modalItem = () => assignments.value.find((item) => item.id === modalId.value) ?? null
@@ -53,7 +54,8 @@ function openPaper(paperId: number | null) {
 async function submit() {
   const item = modalItem()
   if (!item || submitting.value) return
-  const minutes = duration.value.trim() === '' ? null : Number(duration.value)
+  const rawDuration = String(duration.value ?? '').trim()
+  const minutes = rawDuration === '' ? null : Number(rawDuration)
   if (minutes !== null && (Number.isNaN(minutes) || minutes < 0 || minutes > 600)) {
     showNotice('用时应为 0—600 分钟', true)
     return

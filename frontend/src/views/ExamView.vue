@@ -38,6 +38,11 @@ const answeredCount = computed(
   () => Object.values(answers.value).filter((value) => value.trim()).length,
 )
 
+const unansweredCount = computed(() => flatQuestions.value.length - answeredCount.value)
+
+// 页内二次确认，替代原生 window.confirm
+const confirmOpen = ref(false)
+
 const countdown = computed(() => {
   const total = Math.max(0, remaining.value)
   const h = Math.floor(total / 3600)
@@ -83,10 +88,11 @@ function start() {
 
 async function submit(auto = false) {
   if (submitting.value || result.value) return
-  const unanswered = flatQuestions.value.length - answeredCount.value
-  if (!auto && unanswered > 0 && !window.confirm(`还有 ${unanswered} 题未作答，未作答的客观题按答错计分。确定交卷吗？`)) {
+  if (!auto && unansweredCount.value > 0) {
+    confirmOpen.value = true
     return
   }
+  confirmOpen.value = false
   submitting.value = true
   window.clearInterval(timer)
   try {
@@ -167,6 +173,18 @@ onUnmounted(() => window.clearInterval(timer))
             {{ submitting ? '交卷判分中…' : '交卷' }}
           </button>
         </div>
+
+        <section v-if="confirmOpen && !result" class="card card-pad confirm-panel">
+          <p class="confirm-text">
+            还有 {{ unansweredCount }} 题未作答，未作答的客观题按答错计分。确定交卷吗？
+          </p>
+          <div class="row gap-8">
+            <button class="btn btn-primary" type="button" :disabled="submitting" @click="submit(true)">
+              确认交卷
+            </button>
+            <button class="btn btn-ghost" type="button" @click="confirmOpen = false">继续作答</button>
+          </div>
+        </section>
 
         <section v-if="result" class="card card-pad score-card">
           <div class="score-main">
@@ -325,6 +343,17 @@ onUnmounted(() => window.clearInterval(timer))
 .score-card {
   margin-bottom: 16px;
   background: linear-gradient(150deg, #f3f8fd 0%, #ffffff 70%);
+}
+
+.confirm-panel {
+  margin-bottom: 16px;
+  border-color: #f0d9d5;
+  background: #fdf7f5;
+}
+
+.confirm-text {
+  margin-bottom: 10px;
+  color: #8a4a3a;
 }
 
 .score-main {

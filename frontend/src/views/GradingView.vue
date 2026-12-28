@@ -225,7 +225,7 @@ onMounted(async () => {
         <p class="page-subtitle">
           学生提交的解答题在这里排队，教师对照参考答案与解析给分并写评语；得分率不足 60% 自动收录进该学生的错题本
         </p>
-        <p class="muted small">演示环境：暂不区分教师角色，所有登录用户均可批改</p>
+        <p class="muted small">仅教师与管理员账号可批改，学生账号无法进入本页</p>
       </div>
       <RouterLink class="btn" to="/grading/students">学生成绩</RouterLink>
     </div>

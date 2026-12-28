@@ -11,7 +11,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-const pageSize = 8
+const pageSize = 10
 const result = ref<PageResult<QuestionBrief>>({ items: [], total: 0, page: 1, page_size: pageSize })
 const filters = ref<QuestionFilters | null>(null)
 const loading = ref(false)

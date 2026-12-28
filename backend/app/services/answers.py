@@ -55,6 +55,10 @@ def submit_answer(
     只 flush 不 commit，事务由调用方统一提交。
     """
     judged = judge_answer(question.question_type, question.answer, answer)
+    # 解答/证明/应用题（4/5/6）不再由学生自评直接给分：练习模式统一留待教师批改，
+    # 仅错题复习模式保留自评，用于推进 1/3/7/15 天复习计划。
+    if question.question_type in (4, 5, 6) and mode != "review":
+        self_assessment = None
     final = judged if judged is not None else self_assessment
 
     record = UserAnswer(
@@ -68,7 +72,6 @@ def submit_answer(
     )
     db.add(record)
 
-    auto_collected = False
     auto_collected = False
     wrong: WrongQuestion | None = None
     if final is not None:

@@ -12,6 +12,8 @@ const error = ref('')
 const notice = ref('')
 const savingId = ref<number | null>(null)
 const notes = ref<Record<number, string>>({})
+// 页内二次确认，替代原生 window.confirm
+const pendingRemoveId = ref<number | null>(null)
 
 async function load() {
   loading.value = true
@@ -44,7 +46,7 @@ async function saveNote(item: FavoriteItem) {
 }
 
 async function remove(item: FavoriteItem) {
-  if (!window.confirm(`确定取消收藏 ${item.question.code} 吗？笔记会一并删除。`)) return
+  pendingRemoveId.value = null
   await api.removeFavorite(item.id)
   await load()
 }
@@ -102,7 +104,19 @@ onMounted(load)
             >
               {{ savingId === item.id ? '保存中…' : '保存笔记' }}
             </button>
-            <button class="btn btn-sm btn-ghost" type="button" @click="remove(item)">取消收藏</button>
+            <button
+              v-if="pendingRemoveId !== item.id"
+              class="btn btn-sm btn-ghost"
+              type="button"
+              @click="pendingRemoveId = item.id"
+            >
+              取消收藏
+            </button>
+            <template v-else>
+              <span class="muted small">取消收藏后笔记一并删除，确定吗？</span>
+              <button class="btn btn-sm btn-primary" type="button" @click="remove(item)">确认取消</button>
+              <button class="btn btn-sm btn-ghost" type="button" @click="pendingRemoveId = null">再想想</button>
+            </template>
           </div>
         </div>
       </article>

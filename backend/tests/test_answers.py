@@ -62,6 +62,24 @@ def test_subjective_answer_pending_grading(client, student_token, auth, make_que
     # 主观题无法自动判分：is_correct 为空、不打自动判分标记
     assert body["is_correct"] is None
     assert body["auto_judged"] is False
+    # 文字作答确实写入了后端，可在教师待批改队列里看到
+    assert body["answer"] == "我的解答过程"
+
+
+def test_subjective_self_assessment_ignored_in_practice(client, student_token, auth, make_question):
+    """练习模式下学生自评不再直接给分，解答题统一留待教师批改。"""
+    question = make_question(question_type=4, answer="参考解答", score=10)
+    body = _submit(client, auth(student_token), question.id, "自评通过的作答", is_correct=True).json()
+    assert body["answer"] == "自评通过的作答"
+    assert body["is_correct"] is None
+
+
+def test_empty_objective_answer_rejected(client, student_token, auth, make_question):
+    """填空/选择空答案无法判分，接口直接 400 拦截。"""
+    fill = make_question(question_type=3, answer="2")
+    assert _submit(client, auth(student_token), fill.id, "").status_code == 400
+    assert _submit(client, auth(student_token), fill.id, "   ").status_code == 400
+    assert _submit(client, auth(student_token), fill.id, "2").status_code == 200
 
 
 def test_answer_history_has_max_score(client, student_token, auth, make_question):

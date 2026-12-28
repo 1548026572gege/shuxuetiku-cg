@@ -2,6 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { hasApiBase, isNativeShell } from '../api/base'
 
+// 与后端 require_teacher 保持一致的角色
+const TEACHER_ROLES = ['teacher', 'admin']
+
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior(to, _from, savedPosition) {
@@ -135,37 +138,37 @@ const router = createRouter({
       path: '/teacher',
       name: 'teacher-workbench',
       component: () => import('../views/TeacherWorkbenchView.vue'),
-      meta: { title: '教师工作台', requiresAuth: true },
+      meta: { title: '教师工作台', requiresAuth: true, requiresTeacher: true },
     },
     {
       path: '/grading',
       name: 'grading',
       component: () => import('../views/GradingView.vue'),
-      meta: { title: '教师批改', requiresAuth: true },
+      meta: { title: '教师批改', requiresAuth: true, requiresTeacher: true },
     },
     {
       path: '/grading/students',
       name: 'grading-students',
       component: () => import('../views/StudentScoresView.vue'),
-      meta: { title: '学生成绩', requiresAuth: true },
+      meta: { title: '学生成绩', requiresAuth: true, requiresTeacher: true },
     },
     {
       path: '/quality',
       name: 'quality',
       component: () => import('../views/QualityView.vue'),
-      meta: { title: '质量看板', requiresAuth: true },
+      meta: { title: '质量看板', requiresAuth: true, requiresTeacher: true },
     },
     {
       path: '/dashboard',
       name: 'dashboard',
       component: () => import('../views/DashboardView.vue'),
-      meta: { title: '数据看板', requiresAuth: true },
+      meta: { title: '数据看板', requiresAuth: true, requiresTeacher: true },
     },
     {
       path: '/imports',
       name: 'imports',
       component: () => import('../views/ImportView.vue'),
-      meta: { title: '题目导入', requiresAuth: true },
+      meta: { title: '题目导入', requiresAuth: true, requiresTeacher: true },
     },
     {
       path: '/classes',
@@ -255,6 +258,10 @@ router.beforeEach(async (to) => {
   }
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  // 教师端页面（批改、质量、数据看板、导入）只对教师/管理员开放，学生直接输 URL 也进不去
+  if (to.meta.requiresTeacher && !TEACHER_ROLES.includes(auth.user?.role ?? '')) {
+    return { name: 'home' }
   }
   return true
 })

@@ -43,3 +43,18 @@ def test_me_requires_token(client):
 def test_student_cannot_see_teacher_only_students(client, student_token, teacher_token, auth):
     assert client.get("/api/grading/students", headers=auth(student_token)).status_code == 403
     assert client.get("/api/grading/students", headers=auth(teacher_token)).status_code == 200
+
+
+def test_student_cannot_read_teacher_dashboards(client, student_token, teacher_token, auth):
+    """批改台、质量看板与数据看板属于教师端能力，学生一律 403。"""
+    teacher_only = (
+        "/api/grading/pending",
+        "/api/grading/summary",
+        "/api/quality/overview",
+        "/api/analytics/overview",
+    )
+    for path in teacher_only:
+        assert client.get(path, headers=auth(student_token)).status_code == 403, path
+
+    assert client.get("/api/quality/overview", headers=auth(teacher_token)).status_code == 200
+    assert client.get("/api/analytics/overview", headers=auth(teacher_token)).status_code == 200

@@ -126,6 +126,8 @@ def delete_item(paper_id: int, item_id: int, db: Session = Depends(get_db)) -> P
         raise HTTPException(status_code=404, detail="试卷题目不存在")
     db.delete(item)
     db.flush()
+    # 删除后关系集合仍持有旧对象，先过期再重载，保证题数与总分按剩余题目重算
+    db.expire(paper, ["items"])
     for order, remaining in enumerate(paper.items, start=1):
         remaining.order_no = order
     recalc_paper(paper)

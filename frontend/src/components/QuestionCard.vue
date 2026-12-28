@@ -5,20 +5,6 @@ import type { QuestionBrief } from '../api/types'
 
 const props = defineProps<{ question: QuestionBrief; keyword?: string }>()
 
-// 搜索关键词高亮：仅对不含 LaTeX 的纯文本题干预处理，含公式时仍走 KaTeX 渲染
-const highlightHtml = computed(() => {
-  const keyword = props.keyword?.trim()
-  const text = props.question.stem
-  if (!keyword || text.includes('$') || text.includes('\\')) return ''
-  if (!text.toLowerCase().includes(keyword.toLowerCase())) return ''
-  const escaped = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-  const pattern = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
-  return escaped.replace(pattern, (match) => `<mark>${match}</mark>`)
-})
-
 const originClass = computed(() => {
   switch (props.question.origin) {
     case '真题':
@@ -46,9 +32,8 @@ const originClass = computed(() => {
       <slot name="actions" />
     </div>
 
-    <div v-if="highlightHtml" class="q-stem" v-html="highlightHtml"></div>
-    <div v-else class="q-stem">
-      <MathText :text="question.stem" />
+    <div class="q-stem">
+      <MathText :text="question.stem" :keyword="keyword" />
     </div>
 
     <div class="q-foot">
