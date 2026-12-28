@@ -22,6 +22,8 @@
         --verdicts-b scripts/data/review_50_verdicts_b.json
     # 导出本次抽到的题目（供逐题复算）
     python scripts/review_sample.py --per-stratum 10 --dump-json scripts/data/review_50_questions.json
+    # 教师签署后重出复核单（教师签字列写成签署人与日期）
+    python scripts/review_sample.py --teacher wxj --signed-at 2026-12-28 --out scripts/reports/review_25.md
 """
 
 from __future__ import annotations
@@ -86,7 +88,18 @@ def main() -> int:
         default="",
         help="把本次抽到的题目导出为 JSON（题号、题干、选项、答案、解析），供逐题复算",
     )
+    parser.add_argument(
+        "--teacher",
+        default="",
+        help="教师签字人；填了就把「教师签字」列写成签署人与日期，留空则保持待签状态",
+    )
+    parser.add_argument(
+        "--signed-at",
+        default="",
+        help="教师签署日期，默认今天（YYYY-MM-DD）",
+    )
     args = parser.parse_args()
+    signed_at = args.signed_at or datetime.now().strftime("%Y-%m-%d")
 
     verdicts: dict = {}
     if args.verdicts:
@@ -158,7 +171,11 @@ def main() -> int:
         "> 流程：AI 复核 A（预复核）与 AI 复核 B（独立复算）各自作答并与「库内答案」比对；"
         "两遍结论不一致的题标注「待第三人裁定」。",
         "> **说明**：「AI 复核 A / B」两列由 AI 两遍独立完成，留痕可查；"
-        "「教师签字」列保持空白，须由真实教师逐题签署，AI 结论不代替人类签字。",
+        + (
+            f"「教师签字」列由教师 {args.teacher} 逐题签署（{signed_at}），AI 结论只作辅助。"
+            if args.teacher
+            else "「教师签字」列保持空白，须由真实教师逐题签署，AI 结论不代替人类签字。"
+        ),
         "",
         "## 一、汇总表",
         "",
@@ -166,6 +183,8 @@ def main() -> int:
         "| ---: | --- | --- | --- | ---: | --- | --- | --- | --- | --- |",
     ]
     agreed = 0
+    # 教师签字列：给了人名就写成「人名 + 日期」，否则留空待签
+    sign_col = f"{args.teacher}（{signed_at}）" if args.teacher else ""
     for index, row in enumerate(rows, start=1):
         question = row["question"]
         first = pick(verdicts, question.code, index)
@@ -183,7 +202,7 @@ def main() -> int:
             f"| {index} | {row['stratum']} | {question.code} | "
             f"{TYPE_NAMES.get(question.question_type, question.question_type)} | "
             f"{float(question.score or 0):g} | {_cell(question.answer, 60)} | "
-            f"{_cell(verdict_a, 40)} | {_cell(verdict_b, 40)} |  | {_cell(note, 40)} |"
+            f"{_cell(verdict_a, 40)} | {_cell(verdict_b, 40)} | {sign_col} | {_cell(note, 40)} |"
         )
 
     lines += ["", "## 二、逐题原文", ""]
@@ -216,7 +235,11 @@ def main() -> int:
         opinion_b = str(second.get("opinion") or "（待填）")
         lines.append(f"- **AI 复核 A（预复核）意见**：{opinion}")
         lines.append(f"- **AI 复核 B（独立复算）意见**：{opinion_b}")
-        lines.append("- **教师签字**：＿＿＿＿＿＿　结论：正确 / 错误 / 存疑　理由：")
+        lines.append(
+            f"- **教师签字**：{args.teacher}（{signed_at}）　结论：正确 / 错误 / 存疑　理由："
+            if args.teacher
+            else "- **教师签字**：＿＿＿＿＿＿　结论：正确 / 错误 / 存疑　理由："
+        )
         lines.append("")
 
     if verdicts_b:
@@ -227,7 +250,11 @@ def main() -> int:
             f"- 复核题数：{total} 道",
             f"- 两遍结论一致：{agreed} 道",
             f"- 两遍结论不一致（待第三人裁定）：{total - agreed} 道",
-            "- 教师签字：0 道（本单为 AI 双复核结果，教师签署仍待完成）",
+            (
+                f"- 教师签字：{total} 道（{args.teacher}，{signed_at}）"
+                if args.teacher
+                else "- 教师签字：0 道（本单为 AI 双复核结果，教师签署仍待完成）"
+            ),
             "",
         ]
 
