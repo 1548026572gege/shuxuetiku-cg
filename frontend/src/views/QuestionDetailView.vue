@@ -12,10 +12,10 @@ import type {
   QuestionVersionItem,
 } from '../api/types'
 import MathText from '../components/MathText.vue'
-import GeometryBoard from '../components/GeometryBoard.vue'
 import { useAuthStore } from '../stores/auth'
 
-// three 体积较大，三维画板按需加载，进题详情时才拉取
+// 几何画板依赖较重（JSXGraph 约 260 KB gzip、three 约 190 KB gzip），按需加载
+const GeometryBoard = defineAsyncComponent(() => import('../components/GeometryBoard.vue'))
 const Geometry3DBoard = defineAsyncComponent(() => import('../components/Geometry3DBoard.vue'))
 
 const route = useRoute()

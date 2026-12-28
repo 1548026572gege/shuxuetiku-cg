@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 import app.models  # noqa: F401  确保模型注册到 metadata
 from app.api.v1.router import api_router
 from app.core.config import BASE_DIR, settings
+from app.core.security import check_security_settings
 from app.db.base import Base, engine
 from app.db.init_db import init_db
 from app.db.migrations import run_migrations
@@ -15,6 +16,7 @@ from app.db.migrations import run_migrations
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    check_security_settings()
     Base.metadata.create_all(bind=engine)
     if settings.SEED_ON_STARTUP:
         init_db()

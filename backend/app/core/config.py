@@ -7,6 +7,10 @@ DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
+# 是否已覆盖为独立密钥的判定基准（生产环境必须替换）
+DEFAULT_AUTH_SECRET = "shuxuetiku-dev-secret"
+
+
 class Settings(BaseSettings):
     """全局配置，可通过 backend/.env 覆盖，变量前缀 APP_。"""
 
@@ -19,8 +23,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
     SEED_ON_STARTUP: bool = True
+    # 运行环境：dev（本地演示，允许默认密钥）/ prod（生产，默认密钥直接拒绝启动）
+    ENV: str = "dev"
     # 登录鉴权：令牌签名密钥（生产环境必须覆盖）与有效期（秒，默认 7 天）
-    AUTH_SECRET: str = "shuxuetiku-dev-secret"
+    AUTH_SECRET: str = DEFAULT_AUTH_SECRET
     AUTH_TOKEN_TTL: int = 7 * 24 * 3600
     # PDF 导出：无头浏览器访问自身接口时使用的基础地址
     API_BASE_URL: str = "http://127.0.0.1:8001"
