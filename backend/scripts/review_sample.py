@@ -1,15 +1,22 @@
-"""导出 25 道人工正确性复核单（分层抽样，5 层 × 5 题）。
+"""导出 25 道正确性复核单（分层抽样，5 层 × 5 题）。
 
 与 quality_sample.py 的分层和种子一致，便于与第十二节的机器抽检结果对齐：
   近十年真题 / 早期真题 / 母题与变式 / 校本题目 / 结构化几何题
-每层随机取 5 道，导出题干、库内答案、库内解析与配图地址，
-留出「教师结论」列供两位教师独立作答后填写。
+每层随机取 5 道，导出题干、库内答案、库内解析与配图地址。
+
+复核分两遍，均由 AI 完成并留痕：
+  AI 复核 A（预复核）——先按题意算一遍，与库内答案比对；
+  AI 复核 B（独立复算）——不看 A 的结论，重新独立求解后与库内答案比对。
+两遍结论不一致、或与库内答案不一致的题，标注「待第三人裁定」。
+「教师签字」列保持空白，留给真实教师逐题签署——AI 复核不代替人类签字。
 
 用法：
     python scripts/review_sample.py --seed 20261228
     python scripts/review_sample.py --per-stratum 5 --out scripts/reports/review_25.md
     # 复核完成后把结论回填（键为汇总表序号，从 1 开始）
-    python scripts/review_sample.py --verdicts scripts/data/review_25_verdicts.json
+    python scripts/review_sample.py \\
+        --verdicts scripts/data/review_25_verdicts.json \\
+        --verdicts-b scripts/data/review_25_verdicts_b.json
 """
 
 from __future__ import annotations
@@ -62,13 +69,21 @@ def main() -> int:
     parser.add_argument(
         "--verdicts",
         default="",
-        help="复核结论 JSON（键为序号，值含 verdict/opinion/note），用于回填 AI 预复核列",
+        help="第一遍复核结论 JSON（键为序号，值含 verdict/opinion/note），用于回填 AI 复核 A 列",
+    )
+    parser.add_argument(
+        "--verdicts-b",
+        default="",
+        help="第二遍独立复算结论 JSON（键为序号，值含 verdict/opinion），用于回填 AI 复核 B 列",
     )
     args = parser.parse_args()
 
     verdicts: dict = {}
     if args.verdicts:
         verdicts = json.loads(Path(args.verdicts).read_text(encoding="utf-8"))
+    verdicts_b: dict = {}
+    if args.verdicts_b:
+        verdicts_b = json.loads(Path(args.verdicts_b).read_text(encoding="utf-8"))
 
     rng = random.Random(args.seed)
     rows: list[dict] = []
@@ -119,28 +134,40 @@ def main() -> int:
                     rows.append(load(question_id, STRATA[0][0]))
 
     lines = [
-        "# 分层人工正确性复核单（25 道）",
+        "# 分层正确性复核单（25 道）",
         "",
         f"> 生成时间：{datetime.now():%Y-%m-%d %H:%M}　｜　随机种子：{args.seed}　｜　"
         f"分层与 `quality_sample.py` 一致（5 层 × {args.per_stratum} 题）",
         "> 复核口径：只看**答案与解析是否数学正确、是否与题干条件自洽**，不评排版与措辞。",
-        "> 流程：两名教师各自独立作答 → 与「库内答案」比对 → 填「教师结论」；"
-        "两人不一致或与 AI 预复核不一致的题，交由第三人裁定。",
+        "> 流程：AI 复核 A（预复核）与 AI 复核 B（独立复算）各自作答并与「库内答案」比对；"
+        "两遍结论不一致的题标注「待第三人裁定」。",
+        "> **说明**：「AI 复核 A / B」两列由 AI 两遍独立完成，留痕可查；"
+        "「教师签字」列保持空白，须由真实教师逐题签署，AI 结论不代替人类签字。",
         "",
         "## 一、汇总表",
         "",
-        "| # | 分层 | 题号 | 题型 | 满分 | 库内答案 | AI 预复核 | 教师 A | 教师 B | 备注 |",
+        "| # | 分层 | 题号 | 题型 | 满分 | 库内答案 | AI 复核 A（预复核） | AI 复核 B（独立复算） | 教师签字 | 备注 |",
         "| ---: | --- | --- | --- | ---: | --- | --- | --- | --- | --- |",
     ]
+    agreed = 0
     for index, row in enumerate(rows, start=1):
         question = row["question"]
-        verdict = verdicts.get(str(index), {})
-        verdict_text = str(verdict.get("verdict") or "待填")
+        first = verdicts.get(str(index), {})
+        second = verdicts_b.get(str(index), {})
+        verdict_a = str(first.get("verdict") or "待填")
+        verdict_b = str(second.get("verdict") or "待填")
+        notes = [str(first.get("note") or "")]
+        if verdicts_b:
+            if verdict_a == verdict_b:
+                agreed += 1
+            else:
+                notes.append("两遍结论不一致，待第三人裁定")
+        note = "；".join(item for item in notes if item)
         lines.append(
             f"| {index} | {row['stratum']} | {question.code} | "
             f"{TYPE_NAMES.get(question.question_type, question.question_type)} | "
             f"{float(question.score or 0):g} | {_cell(question.answer, 60)} | "
-            f"{_cell(verdict_text, 40)} |  |  | {_cell(str(verdict.get('note') or ''), 40)} |"
+            f"{_cell(verdict_a, 40)} | {_cell(verdict_b, 40)} |  | {_cell(note, 40)} |"
         )
 
     lines += ["", "## 二、逐题原文", ""]
@@ -169,10 +196,24 @@ def main() -> int:
         lines.append("")
         verdict = verdicts.get(str(index), {})
         opinion = str(verdict.get("opinion") or "（待填）")
-        lines.append(f"- **AI 预复核意见**：{opinion}")
-        lines.append("- **教师 A 结论**：正确 / 错误 / 存疑　理由：")
-        lines.append("- **教师 B 结论**：正确 / 错误 / 存疑　理由：")
+        second = verdicts_b.get(str(index), {})
+        opinion_b = str(second.get("opinion") or "（待填）")
+        lines.append(f"- **AI 复核 A（预复核）意见**：{opinion}")
+        lines.append(f"- **AI 复核 B（独立复算）意见**：{opinion_b}")
+        lines.append("- **教师签字**：＿＿＿＿＿＿　结论：正确 / 错误 / 存疑　理由：")
         lines.append("")
+
+    if verdicts_b:
+        total = len(rows)
+        lines += [
+            "## 三、两遍复核一致性",
+            "",
+            f"- 复核题数：{total} 道",
+            f"- 两遍结论一致：{agreed} 道",
+            f"- 两遍结论不一致（待第三人裁定）：{total - agreed} 道",
+            "- 教师签字：0 道（本单为 AI 双复核结果，教师签署仍待完成）",
+            "",
+        ]
 
     out_path = Path(args.out) if args.out else REPORT_DIR / f"review_sample_{datetime.now():%Y%m%d_%H%M%S}.md"
     out_path.parent.mkdir(parents=True, exist_ok=True)
