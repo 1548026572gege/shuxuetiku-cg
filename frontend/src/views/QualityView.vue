@@ -9,7 +9,7 @@ import type {
   QualityOverview,
 } from '../api/types'
 
-// 8 类异常与中文名，顺序与后端 ISSUE_KINDS 一致
+// 9 类异常与中文名，顺序与后端 ISSUE_KINDS 一致
 const KINDS = [
   { value: 'no_answer', label: '缺答案' },
   { value: 'no_analysis', label: '缺解析' },
@@ -19,6 +19,7 @@ const KINDS = [
   { value: 'figure_missing', label: '缺配图' },
   { value: 'difficulty_mismatch', label: '难度与实测不符' },
   { value: 'duplicate_stem', label: '题干重复' },
+  { value: 'answer_unmachineable', label: '答案不可机判' },
 ]
 
 // 难度中文名，与 constants.DIFFICULTY_LABELS 一致
@@ -201,7 +202,7 @@ onMounted(async () => {
       <div>
         <h1 class="page-title">质量看板</h1>
         <p class="page-subtitle">
-          题库口径下的数据质量一览：分布、缺口与 8 类异常逐题可查，难度按实测正确率给出校准建议（默认只预览，确认后才写入）
+          题库口径下的数据质量一览：分布、缺口与 9 类异常逐题可查，难度按实测正确率给出校准建议（默认只预览，确认后才写入）
         </p>
         <p class="muted small">
           统计口径：只统计已发布题目；实测正确率来自客观题作答记录，样本 ≥5 条才建议校准
@@ -225,6 +226,19 @@ onMounted(async () => {
         </strong>
         <span class="muted small">
           {{ overview ? `${overview.figure_coverage.with_figure} 道有配图` : '配图记录占比' }}
+        </span>
+      </article>
+      <article class="stat-card card">
+        <span class="stat-label">客观题可机判率</span>
+        <strong class="stat-value">
+          {{ overview ? percentText(overview.answer_machineable.ratio) : '—' }}
+        </strong>
+        <span class="muted small">
+          {{
+            overview
+              ? `${overview.answer_machineable.machineable} / ${overview.answer_machineable.objective_total} 道`
+              : '答案能自动判对错的占比'
+          }}
         </span>
       </article>
       <article class="stat-card card">

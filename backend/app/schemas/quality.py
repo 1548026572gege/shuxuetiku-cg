@@ -41,6 +41,15 @@ class AnswerStats(BaseModel):
     measured_questions: int
 
 
+class MachineableStats(BaseModel):
+    """客观题可机判率：判分逻辑能自动判对错的题数与占比（0—1）。"""
+
+    objective_total: int
+    machineable: int
+    unmachineable: int
+    ratio: float
+
+
 class OverviewOut(BaseModel):
     question_total: int
     difficulty_dist: list[DifficultyBucket]
@@ -51,6 +60,7 @@ class OverviewOut(BaseModel):
     analysis_missing: int
     kp_unlinked: int
     answer_stats: AnswerStats
+    answer_machineable: MachineableStats
 
 
 class IssueItem(BaseModel):

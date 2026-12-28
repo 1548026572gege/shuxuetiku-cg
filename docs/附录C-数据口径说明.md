@@ -17,6 +17,7 @@
 | 题目挂考点 | 16,293（100%） | 考点关联 34,552 条，平均 2.12 条/题 |
 | 配图 | 2,599 | 覆盖 2,589 道题，无缺图 |
 | 答案 / 解析 / 分值覆盖 | 100% | 字段非空的覆盖率 |
+| 客观题答案可机判率 | **99.92%** | 客观题 11,225 道，可机判 11,216 道；例外 9 道见验收记录第十六节 |
 | 专题课程 | 125 | AI 生成初稿，待抽检 |
 | 校本题库 | 3 | 示范中学，从主库导入 |
 | 演示账号 | 6 | student / teacher / school / tester / demo 等 |
@@ -31,6 +32,7 @@
 - **知识节点**：`knowledge_point` 按 `level` 1—4 分别计数，13 模块为正式模块，另有「旧大纲专题」作为第 13 个模块承载新课标删减内容。
 - **覆盖率**：仅表示字段非空且非空白。**不等于正确率**：正确性需要人工抽检，抽检机制与结果见 [验收测试记录](./验收测试记录.md) 第十二节。
 - **验收项**：功能验收 79 项为「可观测行为通过」的计数（接口 39 + 浏览器 UI 9 + 教学链路 10 + Windows 壳 7 + Android 静态 6 + 模拟器 8）；AI 批改评测 120 次调用单独统计，**不混入** 79 项。
+- **客观题可机判率**：客观题（单选 1、多选 2、填空 3）中，判分逻辑 `services/judge.py` 能给出对错的题占比——选择题答案含 A—E 字母且有选项（选项为图片的题按配图放行），填空题答案非空且不是「见解析」等占位。**不等于答案正确率**，只表示作答后能否自动判分；口径与 `scripts/audit_answer_machineable.py`、质量看板 `answer_machineable` 指标一致。
 - **性能基线**：在开发机（Windows、本机回环、SQLite、uvicorn 单进程）测得，只作趋势参考，不等于生产容量。
 
 ## 三、与历史文档的差异说明
@@ -67,6 +69,14 @@ sqlite3 backend/data/shuxuetiku.db "select sum(answer is null or trim(answer)=''
 cd backend
 python scripts/quality_sample.py --per-stratum 10 --seed 20261228
 python scripts/review_sample.py --seed 20261228 --out scripts/reports/review_25.md
+```
+
+客观题可机判率：
+
+```bash
+cd backend
+python scripts/audit_answer_machineable.py                      # 分类统计与样本
+python scripts/audit_answer_machineable.py --csv answer_audit.csv  # 全量清单
 ```
 
 抽检脚本按「近 10 年真题 / 早期真题 / 母题变式 / 校本 / 结构化几何题」分层随机取样，输出字段完整性、公式配平、分值范围、配图存在性等机器可判定项；`review_sample.py` 用同一分层与种子导出 25 道复核单，留出两名教师的结论列。首轮预复核（AI 辅助，独立题 23 道）未发现数学错误，另有 4 类数据瑕疵，详见 [验收测试记录](./验收测试记录.md) 第 12.1 节。**这仍不等于全库正确率**：样本仅 23 道，且尚未完成教师双人签署。

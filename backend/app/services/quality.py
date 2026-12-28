@@ -21,6 +21,15 @@ from app.services.audit import add_version
 
 # 已发布状态，与 constants.QUESTION_STATUS 对应
 PUBLISHED = 2
+# 客观题题型：单选、多选、填空，与 services.judge 的判分范围一致
+OBJECTIVE_TYPES = (1, 2, 3)
+CHOICE_TYPES = (1, 2)
+FILL_TYPE = 3
+# 答案里算作「有字母」的区间，与 judge 的判断一致
+ANSWER_LETTER = re.compile(r"[A-E]")
+# 填空题答案里的占位说法：出现即无法与作答比对
+PLACEHOLDER_ANSWERS = ("见解析", "见答案", "答案见", "无答案", "略")
+
 # 题干摘要长度
 STEM_LIMIT = 80
 # 「有实测正确率」与「可校准」的最小客观作答样本数
@@ -67,6 +76,7 @@ ISSUE_KINDS: dict[str, str] = {
     "figure_missing": "缺配图",
     "difficulty_mismatch": "难度与实测不符",
     "duplicate_stem": "题干重复",
+    "answer_unmachineable": "答案不可机判",
 }
 
 
@@ -198,6 +208,23 @@ def overview(db: Session) -> dict:
         select(func.count()).select_from(measured_sub)
     ).scalar_one()
 
+    # 客观题可机判率：判分逻辑能拿到对错的题占比，衡量「作答即可自动批改」
+    objective_rows, _ = _objective_rows(db)
+    figures: dict[int, list[str]] = {}
+    for question_id, url in db.execute(
+        select(QuestionFigure.question_id, QuestionFigure.url)
+    ).all():
+        figures.setdefault(question_id, []).append(url)
+    objective_total = len(objective_rows)
+    machineable = sum(
+        1
+        for question_id, _code, question_type, answer, options in objective_rows
+        if _answer_issue(
+            question_type, answer, options, _is_image_options(options, figures.get(question_id, []))
+        )
+        is None
+    )
+
     return {
         "question_total": question_total,
         "difficulty_dist": difficulty_dist,
@@ -218,6 +245,12 @@ def overview(db: Session) -> dict:
         "answer_stats": {
             "answered_questions": answered_questions,
             "measured_questions": measured_questions,
+        },
+        "answer_machineable": {
+            "objective_total": objective_total,
+            "machineable": machineable,
+            "unmachineable": objective_total - machineable,
+            "ratio": round(machineable / objective_total, 4) if objective_total else 0.0,
         },
     }
 
@@ -360,6 +393,69 @@ def _duplicate_stem(db: Session, page: int, page_size: int) -> dict:
     }
 
 
+def _objective_rows(db: Session, with_stem: bool = False) -> tuple[list, set[int]]:
+    """客观题的答案相关字段，外加有配图的题号集合（判断选项是否为图片）。"""
+    columns = [Question.id, Question.code, Question.question_type, Question.answer, Question.options]
+    if with_stem:
+        columns.append(Question.stem)
+    rows = db.execute(
+        select(*columns)
+        .where(Question.status == PUBLISHED, Question.question_type.in_(OBJECTIVE_TYPES))
+        .order_by(Question.id)
+    ).all()
+    figure_ids = set(db.scalars(select(QuestionFigure.question_id)).all())
+    return rows, figure_ids
+
+
+def _answer_issue(
+    question_type: int, answer: str | None, options: list | None, image_options: bool
+) -> str | None:
+    """客观题答案能否机判：返回原因，可机判返回 None。"""
+    text = (answer or "").strip()
+    if question_type in CHOICE_TYPES:
+        if not options and not image_options:
+            return "选择题无选项"
+        if not ANSWER_LETTER.search(text.upper()):
+            return "答案不是选项字母"
+        return None
+    if not text:
+        return "答案为空"
+    if any(word in text for word in PLACEHOLDER_ANSWERS):
+        return "答案为「见解析」等占位"
+    return None
+
+
+def _answer_unmachineable(db: Session, page: int, page_size: int) -> dict:
+    """答案不可机判的客观题清单：判分逻辑拿不到对错，需补答案或改题型。"""
+    rows, _ = _objective_rows(db, with_stem=True)
+    figures: dict[int, list[str]] = {}
+    for question_id, url in db.execute(
+        select(QuestionFigure.question_id, QuestionFigure.url)
+    ).all():
+        figures.setdefault(question_id, []).append(url)
+    items = []
+    for question_id, code, question_type, answer, options, stem in rows:
+        image_options = _is_image_options(options, figures.get(question_id, []))
+        reason = _answer_issue(question_type, answer, options, image_options)
+        if reason is None:
+            continue
+        items.append(
+            {
+                "question_id": question_id,
+                "code": code,
+                "stem_excerpt": _clip(stem),
+                "reason": reason,
+            }
+        )
+    start = (page - 1) * page_size
+    return {
+        "items": items[start : start + page_size],
+        "total": len(items),
+        "page": page,
+        "page_size": page_size,
+    }
+
+
 def issue_list(db: Session, kind: str, page: int = 1, page_size: int = 20) -> dict:
     """异常清单：按类型分页返回题号、题干摘要与原因。"""
     if kind not in ISSUE_KINDS:
@@ -369,6 +465,8 @@ def issue_list(db: Session, kind: str, page: int = 1, page_size: int = 20) -> di
         return _option_anomaly(db, page, page_size)
     if kind == "duplicate_stem":
         return _duplicate_stem(db, page, page_size)
+    if kind == "answer_unmachineable":
+        return _answer_unmachineable(db, page, page_size)
 
     if kind == "no_answer":
         stmt = (

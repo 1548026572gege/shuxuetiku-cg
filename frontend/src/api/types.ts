@@ -997,6 +997,14 @@ export interface AnswerStats {
   measured_questions: number
 }
 
+export interface MachineableStats {
+  objective_total: number
+  machineable: number
+  unmachineable: number
+  // 可机判占比 0—1
+  ratio: number
+}
+
 export interface QualityOverview {
   question_total: number
   difficulty_dist: DifficultyBucket[]
@@ -1007,6 +1015,7 @@ export interface QualityOverview {
   analysis_missing: number
   kp_unlinked: number
   answer_stats: AnswerStats
+  answer_machineable: MachineableStats
 }
 
 export interface QualityIssueItem {
