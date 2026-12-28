@@ -134,6 +134,7 @@ python scripts/ai_eval.py --user tester --limit 5 --repeats 2 --partial --soluti
 
 ```bash
 python scripts/quality_sample.py --per-stratum 10 --seed 20261228   # 分层抽样做机器可判定检查
+python scripts/review_sample.py --seed 20261228                     # 导出 25 道正确性复核单给教师签署
 python scripts/bench_api.py --repeat 30                              # 需后端已在 8001 启动
 ```
 
@@ -176,6 +177,7 @@ cd android && ./gradlew assembleDebug   # 产物 app/build/outputs/apk/debug/app
 - 桌面端与安卓端为测试包：未做代码签名，APK 使用 debug 签名
 - AI 批改按步赋分：以参考解析拆得分点、逐点给分，缺步骤不满分、只写结论最多 20%；但得分点由模型自行拆解，部分作答的分数偏保守，结果仍需教师复核
 - 题目分值已按「客观题 5 分 / 主观题 12 分」统一口径补齐，真实卷面个别解答题分值可能不同，需要精确分值时应按原卷覆盖
+- 内容正确性只做过机器抽检（41 道）与 25 道预复核（独立题 23 道，未发现数学错误），**不代表全库正确率**，教师双人复核尚未完成
 - 母题—变式当前为 13 + 15 道示范内容，规模化扩充仍需要教研投入
 - 教师批改接口已限制为教师/管理员，学生调用返回 403；导航中的「教师批改」「学生成绩」仅对教师角色展示
 

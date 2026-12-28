@@ -65,6 +65,7 @@ sqlite3 backend/data/shuxuetiku.db "select sum(answer is null or trim(answer)=''
 ```bash
 cd backend
 python scripts/quality_sample.py --per-stratum 10 --seed 20261228
+python scripts/review_sample.py --seed 20261228 --out scripts/reports/review_25.md
 ```
 
-抽检脚本按「近 10 年真题 / 早期真题 / 母题变式 / 校本 / 结构化成因题」分层随机取样，输出字段完整性、公式配平、分值范围、配图存在性等机器可判定项，并给出人工复核清单。
+抽检脚本按「近 10 年真题 / 早期真题 / 母题变式 / 校本 / 结构化几何题」分层随机取样，输出字段完整性、公式配平、分值范围、配图存在性等机器可判定项；`review_sample.py` 用同一分层与种子导出 25 道复核单，留出两名教师的结论列。首轮预复核（AI 辅助，独立题 23 道）未发现数学错误，另有 4 类数据瑕疵，详见 [验收测试记录](./验收测试记录.md) 第 12.1 节。**这仍不等于全库正确率**：样本仅 23 道，且尚未完成教师双人签署。
