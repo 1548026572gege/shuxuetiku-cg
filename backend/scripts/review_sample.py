@@ -24,6 +24,8 @@
     python scripts/review_sample.py --per-stratum 10 --dump-json scripts/data/review_50_questions.json
     # 教师签署后重出复核单（教师签字列写成签署人与日期）
     python scripts/review_sample.py --teacher wxj --signed-at 2026-12-28 --out scripts/reports/review_25.md
+    # 双人签署（多出「第二签署」列）
+    python scripts/review_sample.py --teacher wxj --teacher2 zbh --signed-at 2026-12-28 --out scripts/reports/review_25.md
 """
 
 from __future__ import annotations
@@ -98,8 +100,19 @@ def main() -> int:
         default="",
         help="教师签署日期，默认今天（YYYY-MM-DD）",
     )
+    parser.add_argument(
+        "--teacher2",
+        default="",
+        help="第二签署人；填了会多出一列「第二签署」，用于双人签署",
+    )
+    parser.add_argument(
+        "--signed-at2",
+        default="",
+        help="第二签署人签署日期，默认与 --signed-at 相同",
+    )
     args = parser.parse_args()
     signed_at = args.signed_at or datetime.now().strftime("%Y-%m-%d")
+    signed_at2 = args.signed_at2 or signed_at
 
     verdicts: dict = {}
     if args.verdicts:
@@ -172,19 +185,30 @@ def main() -> int:
         "两遍结论不一致的题标注「待第三人裁定」。",
         "> **说明**：「AI 复核 A / B」两列由 AI 两遍独立完成，留痕可查；"
         + (
-            f"「教师签字」列由教师 {args.teacher} 逐题签署（{signed_at}），AI 结论只作辅助。"
+            f"「教师签字」列由教师 {args.teacher} 逐题签署（{signed_at}），"
+            + (
+                f"「第二签署」列由 {args.teacher2} 逐题签署（{signed_at2}），"
+                if args.teacher2
+                else ""
+            )
+            + "AI 结论只作辅助。"
             if args.teacher
             else "「教师签字」列保持空白，须由真实教师逐题签署，AI 结论不代替人类签字。"
         ),
         "",
         "## 一、汇总表",
         "",
-        "| # | 分层 | 题号 | 题型 | 满分 | 库内答案 | AI 复核 A（预复核） | AI 复核 B（独立复算） | 教师签字 | 备注 |",
-        "| ---: | --- | --- | --- | ---: | --- | --- | --- | --- | --- |",
+        "| # | 分层 | 题号 | 题型 | 满分 | 库内答案 | AI 复核 A（预复核） | AI 复核 B（独立复算） | 教师签字 |"
+        + (" 第二签署 |" if args.teacher2 else "")
+        + " 备注 |",
+        "| ---: | --- | --- | --- | ---: | --- | --- | --- | --- |"
+        + (" --- |" if args.teacher2 else "")
+        + " --- |",
     ]
     agreed = 0
     # 教师签字列：给了人名就写成「人名 + 日期」，否则留空待签
     sign_col = f"{args.teacher}（{signed_at}）" if args.teacher else ""
+    sign_col2 = f" {args.teacher2}（{signed_at2}） |" if args.teacher2 else ""
     for index, row in enumerate(rows, start=1):
         question = row["question"]
         first = pick(verdicts, question.code, index)
@@ -202,7 +226,8 @@ def main() -> int:
             f"| {index} | {row['stratum']} | {question.code} | "
             f"{TYPE_NAMES.get(question.question_type, question.question_type)} | "
             f"{float(question.score or 0):g} | {_cell(question.answer, 60)} | "
-            f"{_cell(verdict_a, 40)} | {_cell(verdict_b, 40)} | {sign_col} | {_cell(note, 40)} |"
+            f"{_cell(verdict_a, 40)} | {_cell(verdict_b, 40)} | {sign_col} |{sign_col2}"
+            f" {_cell(note, 40)} |"
         )
 
     lines += ["", "## 二、逐题原文", ""]
@@ -240,6 +265,10 @@ def main() -> int:
             if args.teacher
             else "- **教师签字**：＿＿＿＿＿＿　结论：正确 / 错误 / 存疑　理由："
         )
+        if args.teacher2:
+            lines.append(
+                f"- **第二签署**：{args.teacher2}（{signed_at2}）　结论：正确 / 错误 / 存疑　理由："
+            )
         lines.append("")
 
     if verdicts_b:
@@ -254,6 +283,11 @@ def main() -> int:
                 f"- 教师签字：{total} 道（{args.teacher}，{signed_at}）"
                 if args.teacher
                 else "- 教师签字：0 道（本单为 AI 双复核结果，教师签署仍待完成）"
+            ),
+            *(
+                [f"- 第二签署：{total} 道（{args.teacher2}，{signed_at2}）"]
+                if args.teacher2
+                else []
             ),
             "",
         ]
