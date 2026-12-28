@@ -10,7 +10,7 @@
 
 | 模块 | 能力 |
 | --- | --- |
-| 题库 | 16,272 道题 / 768 套卷，按年份、卷别、题型、难度、考点多维筛选，全文检索高亮 |
+| 题库 | 16,293 道题 / 768 套卷，按年份、卷别、题型、难度、考点多维筛选，全文检索高亮 |
 | 学习 | 知识体系四级树（模块—章节—考点—题型）、专题课程、题型专题、母题变式、知识追踪 |
 | 练习 | 在线作答即时判分、错题本（错因/重做/掌握度）、收藏、学习计划与学习报告 |
 | 组卷 | 智能组卷预览、试卷保存、A4 打印（题目版 / 答案版 / 解析版）、LaTeX PDF 导出、答题卡 |
@@ -104,9 +104,31 @@ python scripts/import_gaokao_compilation.py  # 汇编卷
 python scripts/render_figures.py           # 渲染 TikZ 配图
 python scripts/build_fts.py                # 建全文索引
 python scripts/seed_lessons.py             # 生成专题课程初稿
+python scripts/fill_scores.py              # 按题型统一口径补齐分值（默认只预览，加 --apply 写入）
+python scripts/import_models.py            # 导入母题—变式清单并建立关联（默认只预览）
 ```
 
 题目来源与许可说明见 [ATTRIBUTION.md](./ATTRIBUTION.md)。
+
+## 测试与质量
+
+```bash
+cd backend
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest                 # 21 个集成用例，使用临时数据库，不碰本地题库
+```
+
+- 用例覆盖：登录鉴权与令牌校验、选择/多选/填空判分、错题自动收录与复习阶段、主观题待批改、整卷交卷计分、教师批改回写成绩与满分重算、越界与重复批改、卷库分组与整卷预览分节。
+- CI：`.github/workflows/ci.yml` 在推送与 PR 时跑后端 pytest 与前端 `npm run build`（含 `vue-tsc` 类型检查）。
+
+AI 批改稳定性评测（会真实调用模型、产生费用，需先在某账号的「AI 设置」里配置 Key）：
+
+```bash
+python scripts/ai_eval.py --user tester --dry-run   # 只看固定题集
+python scripts/ai_eval.py --user tester --limit 5 --repeats 2
+```
+
+脚本会对同一份作答重复采样，统计分数极差与标准差，报告写入 `scripts/reports/`（不入 Git）。
 
 ## 桌面端与安卓端
 
@@ -128,7 +150,7 @@ cd android && ./gradlew assembleDebug   # 产物 app/build/outputs/apk/debug/app
 - [数学题库网站设计方案](./数学题库网站设计方案.md)：需求与架构设计
 - [部署文档](./docs/部署文档.md)：环境、配置、数据库、扩展方案
 - [进度跟踪表](./docs/进度跟踪表.md)：功能明细与完成度
-- [验收测试记录](./docs/验收测试记录.md)：免费版四账号接口验收结果
+- [验收测试记录](./docs/验收测试记录.md)：四账号接口、UI、教学链路与三端壳内验收（79 项）
 - [自定义模型调试手册](./docs/自定义模型调试手册.md)：AI 模型接入与排错
 
 ## 已知限制
@@ -136,7 +158,8 @@ cd android && ./gradlew assembleDebug   # 产物 app/build/outputs/apk/debug/app
 - AI 功能需在「AI 设置」页填入自己的模型 API Key，平台不提供公共 Key、也不代收模型费用
 - 桌面端与安卓端为测试包：未做代码签名，APK 使用 debug 签名
 - AI 批改会自行重算参考答案，分数存在波动，结果需教师复核
-- 题库分值除部分试卷外仍为空，阅卷时按默认分值展示，可按年份批量补齐
+- 题目分值已按「客观题 5 分 / 主观题 12 分」统一口径补齐，真实卷面个别解答题分值可能不同，需要精确分值时应按原卷覆盖
+- 母题—变式当前为 13 + 15 道示范内容，规模化扩充仍需要教研投入
 
 ## 许可
 

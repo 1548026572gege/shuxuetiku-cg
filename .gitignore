@@ -37,6 +37,9 @@ backend/app/static/uploads/
 # LaTeX 导出时由 SVG 转出的 PNG 缓存
 backend/data/figures_png/
 
+# AI 评测报告（由 backend/scripts/ai_eval.py 生成）
+backend/scripts/reports/
+
 # 编辑器 / 系统
 .vscode/
 .idea/
